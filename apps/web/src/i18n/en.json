@@ -66,7 +66,8 @@
     "remaining": "Remaining",
     "sensors": "Sensors",
     "allHealthy": "All enabled sensors healthy",
-    "unhealthy": "Unhealthy"
+    "unhealthy": "Unhealthy",
+    "sensorsWaiting": "Waiting for the sensor status report…"
   },
   "messages": {
     "title": "Messages",
@@ -327,5 +328,38 @@
       "nothing": "No channel moved far enough. Nothing was changed.",
       "channels": "Channel mapping"
     }
+  },
+  "sensor": {
+    "gyro": "Gyro",
+    "accel": "Accelerometer",
+    "compass": "Compass",
+    "baro": "Barometer",
+    "airspeed": "Airspeed",
+    "gps": "GPS",
+    "opticalFlow": "Optical flow",
+    "vision": "Vision position",
+    "rangefinder": "Rangefinder",
+    "groundTruth": "External ground truth",
+    "rateControl": "Rate control",
+    "attitudeControl": "Attitude control",
+    "yawControl": "Yaw control",
+    "altitudeControl": "Altitude control",
+    "positionControl": "Position control",
+    "motorOutputs": "Motor outputs",
+    "rc": "RC receiver",
+    "gyro2": "Gyro 2",
+    "accel2": "Accelerometer 2",
+    "compass2": "Compass 2",
+    "geofence": "Geofence",
+    "ahrs": "AHRS (attitude estimate)",
+    "terrain": "Terrain",
+    "reverseMotor": "Reverse motor",
+    "logging": "Logging",
+    "battery": "Battery",
+    "proximity": "Proximity",
+    "satcom": "Satcom",
+    "prearm": "Pre-arm checks",
+    "obstacleAvoidance": "Obstacle avoidance",
+    "propulsion": "Propulsion"
   }
 }

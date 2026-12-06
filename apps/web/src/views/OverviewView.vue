@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { hasBatteryMonitor } from '@gcs/vehicle';
+import { hasBatteryMonitor, unhealthySensors } from '@gcs/vehicle';
 import { useLinkStore } from '../stores/link.ts';
-import { gpsFixName, hex4, mavStateName, mavTypeName, unhealthySensors, versionString } from '../format.ts';
+import { gpsFixName, hex4, mavStateName, mavTypeName, versionString } from '../format.ts';
 import MessagesPanel from '../components/MessagesPanel.vue';
 
 const link = useLinkStore();
 const v = computed(() => link.vehicle);
-const bad = computed(() => (v.value ? unhealthySensors(v.value.sensors.present, v.value.sensors.enabled, v.value.sensors.health) : []));
+const bad = computed(() => (v.value ? unhealthySensors(v.value.sensors) : []));
 const f = (n: number, d = 1) => n.toFixed(d);
 </script>
 
@@ -76,10 +76,12 @@ const f = (n: number, d = 1) => n.toFixed(d);
 
     <section class="card">
       <h2>{{ $t('vehicle.sensors') }}</h2>
-      <p v-if="!bad.length" class="ok">{{ $t('vehicle.allHealthy') }}</p>
+      <!-- present = 0 until the first SYS_STATUS arrives: unknown, not healthy -->
+      <p v-if="!v.sensors.present" class="muted">{{ $t('vehicle.sensorsWaiting') }}</p>
+      <p v-else-if="!bad.length" class="ok">{{ $t('vehicle.allHealthy') }}</p>
       <template v-else>
         <p class="error">{{ $t('vehicle.unhealthy') }}</p>
-        <ul><li v-for="s in bad" :key="s">{{ s }}</li></ul>
+        <ul><li v-for="s in bad" :key="s">{{ $t(`sensor.${s}`, s) }}</li></ul>
       </template>
     </section>
 

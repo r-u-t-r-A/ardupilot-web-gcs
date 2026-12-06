@@ -88,6 +88,12 @@ test('pre-arm failure is shown and arming is refused', async ({ page }, info) =>
     await dialog.getByRole('button', { name: 'Arm', exact: true }).click();
     await expect(page.getByText('Arm refused (FAILED)')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Arm', exact: true })).toBeVisible();
+
+    // Overview lists the failing check by name (regression: names were blank or "CHECK")
+    await page.getByRole('link', { name: 'Overview' }).click();
+    const sensors = page.locator('section.card', { hasText: 'Sensors' });
+    await expect(sensors.locator('li')).toHaveText(['Pre-arm checks']);
+    await page.getByRole('link', { name: 'Flight Data' }).click();
   } finally {
     await otherGcsSetsParams({ INS_ACCOFFS_X: 0.0123, INS_ACCOFFS_Y: -0.081, INS_ACCOFFS_Z: 0.204 });
   }

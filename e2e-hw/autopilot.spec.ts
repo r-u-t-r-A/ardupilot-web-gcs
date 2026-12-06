@@ -21,6 +21,9 @@ test('real autopilot: connect, parameters, write+restore, save', async ({ page }
   log(`state: ${(await page.locator('section.card', { hasText: 'State' }).innerText()).replace(/\n/g, ' ')}`);
   log(`status bar: ${(await page.locator('footer.status-bar').innerText()).replace(/\n/g, ' | ')}`);
   log(`messages:\n${await page.locator('.messages .list').innerText()}`);
+  await expect(page.locator('section.card', { hasText: 'Sensors' })).not.toContainText('Waiting for the sensor status', { timeout: 15_000 });
+  log(`sensors: ${(await page.locator('section.card', { hasText: 'Sensors' }).innerText()).replace(/\n+/g, ' | ')}`);
+  for (const li of await page.locator('section.card', { hasText: 'Sensors' }).locator('li').allInnerTexts()) expect(li.trim().length).toBeGreaterThan(3);
   await page.screenshot({ path: 'e2e/screenshots/hw-overview.png', fullPage: true });
 
   await page.getByRole('link', { name: 'Parameters' }).click();

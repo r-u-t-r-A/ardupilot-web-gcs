@@ -171,3 +171,25 @@ describe('GcsLink against the mock vehicle', () => {
     expect(modeList('plane')).toContainEqual([10, 'AUTO']);
   });
 });
+
+describe('sensor health', async () => {
+  const { MAV_SYS_STATUS_SENSOR } = await import('@gcs/mavlink');
+  const { SENSOR_KEYS, unhealthySensors } = await import('../src/index.ts');
+  it('names every sensor bit the dialect defines', () => {
+    const bits = Object.values(MAV_SYS_STATUS_SENSOR).filter((v): v is number => typeof v === 'number');
+    for (const b of bits) {
+      if (b === MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_EXTENSION_USED) continue;
+      expect(SENSOR_KEYS[b], `bit ${b}`).toMatch(/^[a-zA-Z0-9]+$/);
+    }
+  });
+  it('reports AHRS and pre-arm as a real ArduCopter 4.7.1 did (regression: blank name and "CHECK")', () => {
+    const present = 0x7323fc2f; // incl. AHRS (bit 21) and PREARM_CHECK (bit 28)
+    const ahrs = MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_AHRS;
+    const prearm = MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_PREARM_CHECK;
+    expect(unhealthySensors({ present, enabled: present, health: present & ~ahrs & ~prearm })).toEqual(['ahrs', 'prearm']);
+    // present but not enabled (e.g. battery without a monitor) is not "unhealthy"
+    expect(unhealthySensors({ present, enabled: present & ~ahrs, health: present & ~ahrs })).toEqual([]);
+    // bit 31 is a flag, not a sensor
+    expect(unhealthySensors({ present: 0x80000000, enabled: 0x80000000, health: 0 })).toEqual([]);
+  });
+});
