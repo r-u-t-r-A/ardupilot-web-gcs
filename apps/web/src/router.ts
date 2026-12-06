@@ -7,5 +7,6 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'overview', component: OverviewView },
     { path: '/parameters', name: 'parameters', component: () => import('./views/ParametersView.vue') },
+    { path: '/flight', name: 'flight', component: () => import('./views/FlightDataView.vue') },
   ],
 });

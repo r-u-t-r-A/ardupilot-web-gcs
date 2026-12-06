@@ -5,6 +5,9 @@ import {
 import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
 import { copterParams, type MockParam } from './params.ts';
 
+/** Canberra Model Aircraft Club, ArduPilot SITL's default location. */
+const HOME: [number, number] = [-35.363261, 149.16523];
+
 export interface SimVehicleOptions {
   send(bytes: Uint8Array): void;
   sysid?: number;
@@ -54,6 +57,7 @@ export class SimVehicle {
   }
 
   private lastBanner = 0;
+  private lastPrearmReport = -100;
   /** Boot banner. Re-sent when a GCS starts requesting streams, so late-attaching GCSes see it. */
   private banner(): void {
     if (Date.now() - this.lastBanner < 2000) return;
@@ -113,8 +117,8 @@ export class SimVehicle {
     }
     switch (c.command) {
       case MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM:
-        if (c.param1 === 1 && this.opts.prearmFail && c.param2 !== 21196) {
-          this.statustext(MAV_SEVERITY.MAV_SEVERITY_CRITICAL, 'PreArm: Accels not calibrated');
+        if (c.param1 === 1 && !this.armed && c.param2 !== 21196 && this.prearmFailures().length) {
+          this.reportPrearm();
           this.ack(c.command, MAV_RESULT.MAV_RESULT_FAILED);
           return;
         }
@@ -127,7 +131,16 @@ export class SimVehicle {
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.heartbeat();
         return;
+      case MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS:
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.reportPrearm();
+        return;
       case MAV_CMD.MAV_CMD_REQUEST_MESSAGE:
+        if (c.param1 === MESSAGE_IDS.HOME_POSITION) {
+          this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+          this.send('HOME_POSITION', { latitude: Math.round(HOME[0] * 1e7), longitude: Math.round(HOME[1] * 1e7), altitude: 584_000, q: [1, 0, 0, 0] });
+          return;
+        }
         if (c.param1 !== MESSAGE_IDS.AUTOPILOT_VERSION) {
           this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
           return;
@@ -145,6 +158,20 @@ export class SimVehicle {
       default:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
     }
+  }
+
+  /** Like ArduPilot: arming is refused while the accelerometers are uncalibrated (all offsets 0). */
+  prearmFailures(): string[] {
+    const out: string[] = [];
+    const v = (n: string) => this.params[this.paramIndex.get(n)!]?.value;
+    if (this.opts.prearmFail || (v('INS_ACCOFFS_X') === 0 && v('INS_ACCOFFS_Y') === 0 && v('INS_ACCOFFS_Z') === 0)) {
+      out.push('Accels not calibrated');
+    }
+    return out;
+  }
+
+  private reportPrearm(): void {
+    for (const f of this.prearmFailures()) this.statustext(MAV_SEVERITY.MAV_SEVERITY_CRITICAL, `PreArm: ${f}`);
   }
 
   // ---- parameters --------------------------------------------------------------
@@ -255,21 +282,45 @@ export class SimVehicle {
       time_boot_ms: Math.round(t * 1000),
       roll: 0.25 * Math.sin(t), pitch: 0.15 * Math.sin(t * 0.7), yaw: ((t * 0.3) % (2 * Math.PI)) - Math.PI,
     });
+    // Sticks moving slowly; ch5 = flight mode switch, ch7 = a 2-position switch
+    const stick = (phase: number) => Math.round(1500 + 400 * Math.sin(t * 0.8 + phase));
+    this.send('RC_CHANNELS', {
+      time_boot_ms: Math.round(t * 1000), chancount: 8, rssi: 220,
+      chan1_raw: stick(0), chan2_raw: stick(1.5), chan3_raw: Math.round(1100 + 400 * (1 + Math.sin(t * 0.5)) / 2), chan4_raw: stick(3),
+      chan5_raw: 1165, chan6_raw: 1500, chan7_raw: 1000, chan8_raw: 2000,
+      chan9_raw: 65535, chan10_raw: 65535, chan11_raw: 65535, chan12_raw: 65535, chan13_raw: 65535, chan14_raw: 65535,
+      chan15_raw: 65535, chan16_raw: 65535, chan17_raw: 65535, chan18_raw: 65535,
+    });
+    const motor = (n: number) => (this.armed ? Math.round(1150 + 40 * Math.sin(t * 2 + n)) : 1000);
+    this.send('SERVO_OUTPUT_RAW', {
+      time_usec: Math.round(t * 1e6) >>> 0, port: 0,
+      servo1_raw: motor(0), servo2_raw: motor(1), servo3_raw: motor(2), servo4_raw: motor(3),
+      servo5_raw: 0, servo6_raw: 0, servo7_raw: 0, servo8_raw: 0,
+    });
   }
 
   private slow(): void {
     const t = (Date.now() - this.t0) / 1000;
-    const lat = -35.363261 + 0.0002 * Math.sin(t / 10);
-    const lon = 149.16523 + 0.0002 * Math.cos(t / 10);
+    const lat = HOME[0] + 0.0002 * Math.sin(t / 10);
+    const lon = HOME[1] + 0.0002 * Math.cos(t / 10);
     this.send('GLOBAL_POSITION_INT', {
       time_boot_ms: Math.round(t * 1000), lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7),
       alt: 584_000, relative_alt: 0, hdg: Math.round(((t * 17) % 360) * 100),
     });
     this.send('GPS_RAW_INT', { fix_type: 3, satellites_visible: 14, eph: 80, lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7) });
     this.send('VFR_HUD', { airspeed: 0, groundspeed: 0, alt: 584, climb: 0, throttle: this.armed ? 35 : 0, heading: Math.round((t * 17) % 360) });
+    const sensors = 0x3220fc0f; // includes BATTERY (bit 25) and PREARM_CHECK (bit 28)
     this.send('SYS_STATUS', {
       voltage_battery: 12_480 - Math.round(t), current_battery: this.armed ? 850 : 40, battery_remaining: 87,
-      onboard_control_sensors_present: 0x3020fc0f, onboard_control_sensors_enabled: 0x3020fc0f, onboard_control_sensors_health: 0x3020fc0f,
+      onboard_control_sensors_present: sensors, onboard_control_sensors_enabled: sensors,
+      onboard_control_sensors_health: this.prearmFailures().length ? sensors & ~0x10000000 : sensors,
     });
+    this.send('EKF_STATUS_REPORT', { flags: 0x3ff, velocity_variance: 0.05, pos_horiz_variance: 0.08, pos_vert_variance: 0.12, compass_variance: 0.03, terrain_alt_variance: 0 });
+    this.send('VIBRATION', { vibration_x: 4 + Math.random(), vibration_y: 5 + Math.random(), vibration_z: 9 + 2 * Math.random(), clipping_0: 0, clipping_1: 0, clipping_2: 0 });
+    // ArduPilot repeats pre-arm failures every 30 s while disarmed
+    if (!this.armed && Math.floor(t) % 30 === 0 && t - this.lastPrearmReport > 5) {
+      this.lastPrearmReport = t;
+      this.reportPrearm();
+    }
   }
 }

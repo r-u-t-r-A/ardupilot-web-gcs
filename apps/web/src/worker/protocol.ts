@@ -9,6 +9,7 @@ export interface LinkApi {
   /** Resolves with the value the autopilot confirmed; rejects if it was not stored. */
   setParam(name: string, value: number): Param;
   reboot(): number;
+  runPrearmChecks(): number;
 }
 export type LinkMethod = keyof LinkApi;
 

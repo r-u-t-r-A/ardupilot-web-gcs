@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { hasBatteryMonitor } from '@gcs/vehicle';
 import { useLinkStore } from '../stores/link.ts';
 import { gpsFixName, hex4, mavStateName, mavTypeName, unhealthySensors, versionString } from '../format.ts';
 import MessagesPanel from '../components/MessagesPanel.vue';
@@ -67,8 +68,8 @@ const f = (n: number, d = 1) => n.toFixed(d);
     <section class="card">
       <h2>{{ $t('vehicle.battery') }}</h2>
       <dl>
-        <dt>{{ $t('vehicle.voltage') }}</dt><dd>{{ f(v.battery.voltage, 2) }} V</dd>
-        <dt>{{ $t('vehicle.current') }}</dt><dd>{{ f(v.battery.current, 2) }} A</dd>
+        <dt>{{ $t('vehicle.voltage') }}</dt><dd>{{ hasBatteryMonitor(v) ? `${f(v.battery.voltage, 2)} V` : '—' }}</dd>
+        <dt>{{ $t('vehicle.current') }}</dt><dd>{{ hasBatteryMonitor(v) ? `${f(v.battery.current, 2)} A` : '—' }}</dd>
         <dt>{{ $t('vehicle.remaining') }}</dt><dd>{{ v.battery.remaining < 0 ? '—' : `${v.battery.remaining} %` }}</dd>
       </dl>
     </section>

@@ -126,5 +126,53 @@
     "stage": "Stage {n} change | Stage {n} changes",
     "staged": "Changes are staged: review them, then press Write.",
     "searchHint": "Matches parameter names, titles and descriptions"
+  },
+  "flight": {
+    "arm": "Arm",
+    "disarm": "Disarm",
+    "forceArm": "Force arm",
+    "mode": "Flight mode",
+    "modeChange": "Mode change",
+    "done": "{what}: accepted",
+    "refused": "{what} refused ({result})",
+    "prearmOk": "Pre-arm checks pass",
+    "prearmFail": "Pre-arm checks failing",
+    "prearmUnknown": "Pre-arm state not reported",
+    "prearmCheck": "Check now",
+    "armTitle": "Arm the vehicle?",
+    "armWarning": "Motors will spin. On the bench, remove the propellers first.",
+    "force": "Force arm (skip pre-arm checks)",
+    "forceWarning": "Pre-arm checks exist to stop a crash. Only force-arm on the bench, never to get a vehicle into the air.",
+    "mapUnavailable": "Map unavailable: {error}",
+    "noFix": "No GPS position yet",
+    "basemap": "Base map",
+    "satellite": "Satellite",
+    "streets": "Streets",
+    "follow": "Follow",
+    "followHint": "Centre on the vehicle and keep it in view",
+    "clearTrack": "Clear track",
+    "noRc": "No RC input received.",
+    "noServo": "No servo outputs received.",
+    "tab": {
+      "messages": "Messages",
+      "rc": "RC input",
+      "servo": "Servo output"
+    },
+    "q": {
+      "altRel": "Alt (rel)",
+      "groundspeed": "Ground speed",
+      "climb": "Climb",
+      "heading": "Heading",
+      "homeDist": "To home",
+      "throttle": "Throttle",
+      "voltage": "Battery",
+      "current": "Current",
+      "remaining": "Remaining",
+      "sats": "Satellites",
+      "hdop": "HDOP",
+      "ekf": "EKF",
+      "vibe": "Vibration",
+      "rssi": "RSSI"
+    }
   }
 }

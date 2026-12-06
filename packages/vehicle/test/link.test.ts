@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { COPTER_MODE, MAV_RESULT, MavlinkSerializer } from '@gcs/mavlink';
 import { SimVehicle, type SimVehicleOptions } from '@gcs/mock-vehicle';
-import { CommandTimeoutError, GcsLink, modeList } from '../src/index.ts';
+import { CommandTimeoutError, GcsLink, hasBatteryMonitor, modeList } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (cond: () => boolean, ms = 3000) => {
@@ -135,6 +135,35 @@ describe('GcsLink against the mock vehicle', () => {
     link.receive(new MavlinkSerializer(1, 1).encode('HEARTBEAT', { type: 2, autopilot: 3 }));
     expect(link.status).toBe('connected');
     await until(() => link.status === 'lost', 2500);
+  });
+
+  it('tracks RC inputs, servo outputs, EKF, vibration and home', async () => {
+    const { link } = setup();
+    await until(() => !!link.vehicle?.home && !!link.vehicle.ekf && !!link.vehicle.vibe && link.vehicle.rc.count > 0, 8000);
+    const v = link.vehicle!;
+    expect(v.rc.channels).toHaveLength(8); // 65535 = unused channels trimmed by chancount
+    expect(v.rc.channels[4]).toBe(1165);
+    expect(v.rc.rssi).toBe(220);
+    expect(v.servo.slice(0, 4)).toEqual([1000, 1000, 1000, 1000]); // disarmed
+    expect(v.home).toEqual({ lat: -35.363261, lon: 149.16523, alt: 584 });
+    expect(v.ekf!.posHoriz).toBeCloseTo(0.08);
+    expect(v.vibe!.clip).toEqual([0, 0, 0]);
+    expect(hasBatteryMonitor(v)).toBe(true);
+    // As a real ArduPilot 4.7.1 with BATT_MONITOR = 0 reports it: present but not enabled
+    expect(hasBatteryMonitor({ ...v, sensors: { ...v.sensors, enabled: v.sensors.enabled & ~0x02000000 } })).toBe(false);
+  });
+
+  it('follows the pre-arm state and reports why arming is refused', async () => {
+    const { link, vehicle, texts } = setup();
+    await until(() => link.vehicle?.prearmOk === true);
+    // Zero accelerometer offsets = uncalibrated, as ArduPilot sees it
+    for (const n of ['INS_ACCOFFS_X', 'INS_ACCOFFS_Y', 'INS_ACCOFFS_Z']) vehicle.params.find((p) => p.name === n)!.value = 0;
+    await until(() => link.vehicle?.prearmOk === false, 2000);
+    expect(await link.runPrearmChecks()).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    await until(() => texts.includes('PreArm: Accels not calibrated'));
+    expect(await link.arm(true)).toBe(MAV_RESULT.MAV_RESULT_FAILED);
+    expect(await link.arm(true, true)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED); // forced
+    await until(() => link.vehicle!.armed && link.vehicle!.servo[0] > 1000);
   });
 
   it('lists modes from the dialect enums', () => {

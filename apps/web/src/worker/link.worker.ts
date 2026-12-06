@@ -35,6 +35,7 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   refreshParams: async () => void link.params.fetchAll(),
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),
+  runPrearmChecks: () => link.runPrearmChecks(),
 };
 
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {

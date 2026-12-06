@@ -10,7 +10,7 @@ const nav = [
   { key: 'overview', to: '/' },
   { key: 'setup' },
   { key: 'parameters', to: '/parameters' },
-  { key: 'flightData' },
+  { key: 'flightData', to: '/flight' },
   { key: 'firmware' },
 ] as const;
 </script>

@@ -1,5 +1,5 @@
 import {
-  MavlinkParser, MavlinkSerializer, MAV_AUTOPILOT, MAV_CMD, MAV_DATA_STREAM, MAV_MODE_FLAG, MAV_RESULT, MAV_TYPE,
+  MavlinkParser, MavlinkSerializer, MAV_AUTOPILOT, MAV_CMD, MAV_DATA_STREAM, MAV_MODE_FLAG, MAV_RESULT, MAV_SYS_STATUS_SENSOR, MAV_TYPE,
   MESSAGE_IDS, type AnyMavMessage, type MavMessage, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
 import { firmwareForType, modeName } from './modes.ts';
@@ -38,7 +38,7 @@ export class CommandTimeoutError extends Error {
 const DEFAULT_RATES: Partial<Record<MAV_DATA_STREAM, number>> = {
   [MAV_DATA_STREAM.MAV_DATA_STREAM_RAW_SENSORS]: 2,
   [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTENDED_STATUS]: 2,
-  [MAV_DATA_STREAM.MAV_DATA_STREAM_RC_CHANNELS]: 2,
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_RC_CHANNELS]: 4, // RC_CHANNELS, SERVO_OUTPUT_RAW: live bars on the flight data screen
   [MAV_DATA_STREAM.MAV_DATA_STREAM_POSITION]: 3,
   [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTRA1]: 10, // ATTITUDE
   [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTRA2]: 4, // VFR_HUD
@@ -53,6 +53,7 @@ interface Pending {
 }
 
 const RAD = 180 / Math.PI;
+const PREARM_BIT = MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_PREARM_CHECK;
 
 /**
  * One MAVLink connection to one autopilot: parses incoming bytes, tracks vehicle state,
@@ -76,6 +77,7 @@ export class GcsLink {
   private msgCount = 0;
   private messagesPerSecond = 0;
   private chunks = new Map<number, string>();
+  private lastHomeRequest = 0;
 
   constructor(private readonly opts: GcsLinkOptions) {
     this.params = new ParamManager(this, (e) => opts.onParams?.(e));
@@ -183,6 +185,39 @@ export class GcsLink {
           enabled: m.data.onboard_control_sensors_enabled,
           health: m.data.onboard_control_sensors_health,
         };
+        if (m.data.onboard_control_sensors_present & PREARM_BIT) {
+          v.prearmOk = (m.data.onboard_control_sensors_health & PREARM_BIT) !== 0;
+        }
+        return true;
+      case 'RC_CHANNELS': {
+        const d = m.data;
+        const ch = [d.chan1_raw, d.chan2_raw, d.chan3_raw, d.chan4_raw, d.chan5_raw, d.chan6_raw, d.chan7_raw, d.chan8_raw,
+          d.chan9_raw, d.chan10_raw, d.chan11_raw, d.chan12_raw, d.chan13_raw, d.chan14_raw, d.chan15_raw, d.chan16_raw,
+          d.chan17_raw, d.chan18_raw].map((x) => (x === 65535 ? 0 : x));
+        v.rc = { channels: ch.slice(0, Math.max(d.chancount, 8)), rssi: d.rssi, count: d.chancount };
+        return true;
+      }
+      case 'SERVO_OUTPUT_RAW': {
+        if (m.data.port !== 0) return false; // outputs 17-32 come as port 1; not shown yet
+        const d = m.data;
+        v.servo = [d.servo1_raw, d.servo2_raw, d.servo3_raw, d.servo4_raw, d.servo5_raw, d.servo6_raw, d.servo7_raw, d.servo8_raw,
+          d.servo9_raw, d.servo10_raw, d.servo11_raw, d.servo12_raw, d.servo13_raw, d.servo14_raw, d.servo15_raw, d.servo16_raw];
+        return true;
+      }
+      case 'HOME_POSITION':
+        v.home = { lat: m.data.latitude / 1e7, lon: m.data.longitude / 1e7, alt: m.data.altitude / 1000 };
+        return true;
+      case 'EKF_STATUS_REPORT':
+        v.ekf = {
+          flags: m.data.flags, velocity: m.data.velocity_variance, posHoriz: m.data.pos_horiz_variance,
+          posVert: m.data.pos_vert_variance, compass: m.data.compass_variance, terrain: m.data.terrain_alt_variance,
+        };
+        return true;
+      case 'VIBRATION':
+        v.vibe = {
+          x: m.data.vibration_x, y: m.data.vibration_y, z: m.data.vibration_z,
+          clip: [m.data.clipping_0, m.data.clipping_1, m.data.clipping_2],
+        };
         return true;
       case 'AUTOPILOT_VERSION':
         v.version = decodeVersion(m.data);
@@ -250,7 +285,19 @@ export class GcsLink {
       this.status = 'lost';
     }
     this.sendHeartbeat();
+    this.maybeRequestHome();
     this.opts.onChange?.();
+  }
+
+  /**
+   * ArduPilot sends HOME_POSITION when home is set, which may have happened before we
+   * connected; ask for it (every 5 s) until we have it, once there is a GPS fix.
+   */
+  private maybeRequestHome(): void {
+    const v = this.vehicle;
+    if (!v || v.home || v.gps.fixType < 3 || this.status !== 'connected' || Date.now() - this.lastHomeRequest < 5000) return;
+    this.lastHomeRequest = Date.now();
+    void this.requestMessage('HOME_POSITION', 1500, { retries: 0 }).catch(() => undefined);
   }
 
   // ---- send path ----------------------------------------------------------------
@@ -360,6 +407,11 @@ export class GcsLink {
   /** Arm or disarm. force=true bypasses pre-arm checks (magic value 21196, as in Mission Planner). */
   arm(arm: boolean, force = false): Promise<MAV_RESULT> {
     return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0]);
+  }
+
+  /** Ask the autopilot to run its pre-arm checks now; failures arrive as "PreArm:" STATUSTEXTs. */
+  runPrearmChecks(): Promise<MAV_RESULT> {
+    return this.command(MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS, [], { retries: 1 });
   }
 
   /** Reboot the autopilot (MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, param1 = 1). Over USB the port goes away. */

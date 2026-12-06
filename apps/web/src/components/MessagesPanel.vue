@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue';
 import { useLinkStore } from '../stores/link.ts';
 import { severityClass } from '../format.ts';
 
+defineProps<{ bare?: boolean }>();
 const link = useLinkStore();
 const list = ref<HTMLElement>();
 const time = (t: number) => new Date(t).toLocaleTimeString();
@@ -21,8 +22,8 @@ watch(
 </script>
 
 <template>
-  <section class="card messages">
-    <h2>{{ $t('messages.title') }}</h2>
+  <section class="messages" :class="{ card: !bare }">
+    <h2 v-if="!bare">{{ $t('messages.title') }}</h2>
     <div ref="list" class="list">
       <p v-if="!link.texts.length" class="muted">{{ $t('messages.empty') }}</p>
       <div v-for="(m, i) in link.texts" :key="i" class="row" :class="severityClass(m.severity)">

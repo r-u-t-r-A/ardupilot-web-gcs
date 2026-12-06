@@ -1,3 +1,4 @@
+import { MAV_SYS_STATUS_SENSOR } from '@gcs/mavlink';
 import type { Firmware } from './modes.ts';
 
 /** Plain, structured-clone-friendly snapshot of one vehicle (posted from the worker to the UI). */
@@ -18,6 +19,17 @@ export interface VehicleState {
   hud: { airspeed: number; groundspeed: number; climb: number; throttle: number };
   battery: { voltage: number; current: number; remaining: number };
   sensors: { present: number; enabled: number; health: number };
+  /** From SYS_STATUS: the autopilot's own pre-arm check result (undefined until reported). */
+  prearmOk?: boolean;
+  /** RC input PWM (µs), up to 18 channels; 0 = not present. rssi 0-254, 255 = unknown. */
+  rc: { channels: number[]; rssi: number; count: number };
+  /** Servo/ESC output PWM (µs), outputs 1-16. */
+  servo: number[];
+  home?: { lat: number; lon: number; alt: number };
+  /** EKF_STATUS_REPORT: flags plus normalized variances (ArduPilot: >0.5 warning, >0.8 bad). */
+  ekf?: { flags: number; velocity: number; posHoriz: number; posVert: number; compass: number; terrain: number };
+  /** VIBRATION: m/s/s per axis, accelerometer clipping counts. */
+  vibe?: { x: number; y: number; z: number; clip: [number, number, number] };
 }
 
 export interface FirmwareVersion {
@@ -48,6 +60,13 @@ export interface StatusText {
   text: string;
 }
 
+/**
+ * False when no battery monitor is configured (ArduPilot BATT_MONITOR = 0): voltage then reads 0.
+ * ArduPilot still marks the battery sensor *present* in that case, but not *enabled*.
+ */
+export const hasBatteryMonitor = (v: VehicleState) =>
+  (v.sensors.present & v.sensors.enabled & MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_SENSOR_BATTERY) !== 0;
+
 export function newVehicle(sysid: number, compid: number): VehicleState {
   return {
     sysid, compid, mavType: 0, autopilot: 0, firmware: 'unknown', armed: false,
@@ -58,6 +77,8 @@ export function newVehicle(sysid: number, compid: number): VehicleState {
     hud: { airspeed: 0, groundspeed: 0, climb: 0, throttle: 0 },
     battery: { voltage: 0, current: 0, remaining: -1 },
     sensors: { present: 0, enabled: 0, health: 0 },
+    rc: { channels: [], rssi: 255, count: 0 },
+    servo: [],
   };
 }
 

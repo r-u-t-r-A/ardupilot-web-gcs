@@ -25,7 +25,17 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - `.param` files: save, and load with a compare dialog. Mission Planner, MAVProxy and QGC formats
     are supported.
 
-Next: flight data (phase 3), setup screens (4), firmware flashing (5), Tauri (6).
+- **Phase 3 (done):** flight data.
+  - Canvas HUD, drawn at device resolution.
+  - MapLibre map with satellite (Esri) or streets (OSM) tiles, the vehicle, home and its track.
+    Tiles are cached by the service worker as they are viewed.
+  - Arm/disarm with a confirm dialog and optional force arm.
+  - Mode selector.
+  - Pre-arm status, with failure messages and "check now".
+  - Quick values: EKF and vibration with ArduPilot's thresholds, distance to home, and others.
+  - RC input and servo output bars, labelled from RCMAP_*, RCn_OPTION and SERVOn_FUNCTION.
+
+Next: setup screens (phase 4), firmware flashing (5), Tauri (6).
 
 ## Quick start
 
@@ -86,7 +96,8 @@ npm run e2e         # Playwright, system Chrome: mock vehicle → bridge → app
 
 Against a real autopilot (opt-in, never run in CI). The UI talks to the board through
 `ws-bridge --serial`, because WebSerial's port prompt cannot be scripted. The test never arms or
-reboots. The one parameter it writes (`DISARM_DELAY` + 1) is restored afterwards.
+reboots, and never changes the flight mode. The one parameter it writes (`DISARM_DELAY` + 1) is
+restored afterwards.
 
 ```sh
 HW_SERIAL=/dev/ttyACM0 npx playwright test -c playwright.hw.config.ts
