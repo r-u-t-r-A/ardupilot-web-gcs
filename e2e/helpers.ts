@@ -4,7 +4,7 @@ import { MavlinkSerializer } from '@gcs/mavlink';
 import { WebSocket } from 'ws';
 
 export const BRIDGE = 'ws://127.0.0.1:8799';
-const PDEF = readFileSync(new URL('../packages/param-meta/test/copter-excerpt.pdef.xml', import.meta.url), 'utf8');
+const PDEF = readFileSync(new URL('./fixtures/copter-4.6.0-mock.pdef.xml', import.meta.url), 'utf8');
 // 1x1 grey PNG: map tiles never touch the network in tests
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN4+P/ffwAJlgPm0Ul4nQAAAABJRU5ErkJggg==', 'base64');
 

@@ -8,5 +8,23 @@ export const router = createRouter({
     { path: '/', name: 'overview', component: OverviewView },
     { path: '/parameters', name: 'parameters', component: () => import('./views/ParametersView.vue') },
     { path: '/flight', name: 'flight', component: () => import('./views/FlightDataView.vue') },
+    {
+      path: '/setup',
+      component: () => import('./views/SetupView.vue'),
+      children: [
+        { path: '', redirect: '/setup/frame' },
+        { path: 'frame', component: () => import('./views/setup/FrameSetup.vue') },
+        { path: 'accel', component: () => import('./views/setup/AccelSetup.vue') },
+        { path: 'compass', component: () => import('./views/setup/CompassSetup.vue') },
+        { path: 'radio', component: () => import('./views/setup/RadioSetup.vue') },
+        { path: 'servo', component: () => import('./views/setup/ServoSetup.vue') },
+        { path: 'modes', component: () => import('./views/setup/ModesSetup.vue') },
+        { path: 'failsafe', component: () => import('./views/setup/FailsafeSetup.vue') },
+        { path: 'battery', component: () => import('./views/setup/BatterySetup.vue') },
+        { path: 'serial', component: () => import('./views/setup/SerialSetup.vue') },
+        { path: 'esc', component: () => import('./views/setup/EscSetup.vue') },
+        { path: 'motors', component: () => import('./views/setup/MotorsSetup.vue') },
+      ],
+    },
   ],
 });

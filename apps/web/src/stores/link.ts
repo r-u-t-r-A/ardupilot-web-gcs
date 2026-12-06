@@ -4,6 +4,7 @@ import type { Transport } from '@gcs/transport';
 import type { LinkSnapshot, StatusText } from '@gcs/vehicle';
 import type { FromWorker, LinkApi, LinkMethod, ToWorker } from '../worker/protocol.ts';
 import { useParamsStore } from './params.ts';
+import { useCalStore } from './cal.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 
@@ -43,6 +44,9 @@ export const useLinkStore = defineStore('link', () => {
           break;
         case 'params':
           useParamsStore().onEvent(m.e);
+          break;
+        case 'cal':
+          useCalStore().state = m.s;
           break;
         case 'text':
           texts.value = [...texts.value.slice(-(MAX_TEXTS - 1)), m.text];

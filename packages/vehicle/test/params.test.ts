@@ -183,3 +183,25 @@ describe('.param files', () => {
     ]);
   });
 });
+
+describe('device ids', async () => {
+  const { decodeDeviceId, describeDeviceId } = await import('../src/index.ts');
+  it('decodes bus, address and compass type', () => {
+    const id = (0x0a << 16) | (0x0e << 8) | (1 << 3) | 1; // IST8310, address 0x0e, I2C bus 1
+    expect(decodeDeviceId(id, 'compass')).toEqual({ busType: 'I2C', bus: 1, address: 0x0e, devtype: 0x0a, name: 'IST8310' });
+    expect(describeDeviceId(id, 'compass')).toBe('IST8310 · I2C bus 1, address 0x0e');
+    const can = (0x11 << 16) | (124 << 8) | (0 << 3) | 3; // RM3100 on DroneCAN node 124
+    expect(describeDeviceId(can, 'compass')).toBe('RM3100 · DroneCAN bus 0, node 124');
+    expect(describeDeviceId(0, 'compass')).toBe('');
+  });
+});
+
+describe('requestRead', () => {
+  it('re-reads named parameters and reports changes', async () => {
+    const { vehicle, loaded, link, events } = setup();
+    await until(() => !!loaded());
+    vehicle.params.find((p) => p.name === 'INS_ACCOFFS_X')!.value = 0.5; // changed silently on the vehicle
+    link.params.requestRead(['INS_ACCOFFS_X', 'NOT_A_PARAM']);
+    await until(() => events.some((e) => e.kind === 'changed' && e.param.name === 'INS_ACCOFFS_X' && e.param.value === 0.5));
+  });
+});

@@ -9,6 +9,9 @@ async function connect(page: Page) {
   await expect(page.getByText('docs: stable 4.6.0')).toBeVisible();
 }
 
+// Tests share one mock vehicle: put back what these tests change.
+test.afterEach(() => otherGcsSetsParams({ FRAME_CLASS: 1, ATC_RAT_RLL_P: 0.135, RTL_ALT: 1500, PILOT_THR_BHV: 0, DISARM_DELAY: 10 }));
+
 const row = (page: Page, name: string) => page.locator('.scroller .row', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
 
 test('loads, edits, writes and reboots', async ({ page }, info) => {

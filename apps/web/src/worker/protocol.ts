@@ -1,4 +1,4 @@
-import type { LinkSnapshot, Param, ParamEvent, StatusText } from '@gcs/vehicle';
+import type { CalState, LinkSnapshot, Param, ParamEvent, StatusText } from '@gcs/vehicle';
 
 /** Calls the UI can make into the link worker. */
 export interface LinkApi {
@@ -10,6 +10,18 @@ export interface LinkApi {
   setParam(name: string, value: number): Param;
   reboot(): number;
   runPrearmChecks(): number;
+  startAccel(): number;
+  confirmAccelPosition(): void;
+  resetAccel(): void;
+  levelCal(): number;
+  startCompass(): number;
+  acceptCompass(): number;
+  cancelCompass(): number;
+  motorTest(motor: number, throttlePct: number, seconds: number, count?: number): number;
+  /** Temporarily raise a telemetry stream rate (e.g. RC_CHANNELS during radio calibration). */
+  setStreamRate(stream: number, hz: number): void;
+  /** Re-read named parameters from the vehicle (replies arrive as 'changed' events). */
+  readParams(names: string[]): void;
 }
 export type LinkMethod = keyof LinkApi;
 
@@ -24,5 +36,6 @@ export type FromWorker =
   | { t: 'snap'; snap: LinkSnapshot }
   | { t: 'text'; text: StatusText }
   | { t: 'params'; e: ParamEvent }
+  | { t: 'cal'; s: CalState }
   | { t: 'ret'; id: number; ok: true; value: unknown }
   | { t: 'ret'; id: number; ok: false; error: string };

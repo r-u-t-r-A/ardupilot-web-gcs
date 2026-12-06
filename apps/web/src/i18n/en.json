@@ -174,5 +174,158 @@
       "vibe": "Vibration",
       "rssi": "RSSI"
     }
+  },
+  "setup": {
+    "needParams": "Connect a vehicle to set it up. Setup needs its parameters, which load automatically after connecting.",
+    "noneOnVehicle": "This vehicle has none of these parameters.",
+    "missingParam": "{name} is not on this vehicle",
+    "pending": "No pending changes | 1 change not written yet | {n} changes not written yet",
+    "writeFailed": "{n} failed to write",
+    "propsOff": "I have removed the propellers",
+    "status": {
+      "ok": "Done",
+      "todo": "Needs doing",
+      "warn": "Not configured",
+      "na": "Not applicable to this vehicle",
+      "none": ""
+    },
+    "step": {
+      "frame": "Frame",
+      "accel": "Accelerometer",
+      "compass": "Compass",
+      "radio": "Radio",
+      "servo": "Servo outputs",
+      "modes": "Flight modes",
+      "failsafe": "Failsafes",
+      "battery": "Battery monitor",
+      "serial": "Serial ports",
+      "esc": "ESC calibration",
+      "motors": "Motor test"
+    },
+    "frame": {
+      "intro": "Frame class and type tell ArduPilot how many motors there are and how they are arranged. A reboot applies the change.",
+      "plane": "Frame settings only apply to QuadPlanes. Enable QuadPlane support first (then reboot and refresh parameters).",
+      "none": "This vehicle type has no frame class setting.",
+      "orientation": "Board orientation",
+      "orientationIntro": "How the autopilot is mounted relative to the vehicle's nose. If the HUD tilts the wrong way when you tilt the vehicle, this is the setting to fix."
+    },
+    "failsafe": {
+      "radio": "Radio (RC) failsafe",
+      "battery": "Battery failsafe",
+      "other": "GCS, EKF and other failsafes"
+    },
+    "battery": {
+      "disabled": "No battery monitor is configured. Choose one, write, reboot, then refresh the parameters to see its settings.",
+      "calibrate": "Calibrate",
+      "noReading": "No battery reading yet (a reboot may be needed after changing the monitor type).",
+      "reported": "Autopilot reads:",
+      "measuredV": "Measured voltage (V)",
+      "measuredA": "Measured current (A)",
+      "setMult": "Compute BATT_VOLT_MULT",
+      "setMultTo": "Stage BATT_VOLT_MULT = {v}",
+      "setApv": "Compute BATT_AMP_PERVLT",
+      "setApvTo": "Stage BATT_AMP_PERVLT = {v}"
+    },
+    "serial": {
+      "intro": "What each serial port is used for. Changes apply after a reboot.",
+      "port": "Port",
+      "protocol": "Protocol",
+      "baud": "Baud",
+      "options": "Options"
+    },
+    "servo": {
+      "intro": "Live output and what drives each output.",
+      "output": "Output",
+      "function": "Function",
+      "min": "Min",
+      "trim": "Trim",
+      "max": "Max",
+      "reversed": "Reversed"
+    },
+    "modes": {
+      "channel": "Mode switch channel",
+      "pwm": "Channel PWM",
+      "current": "Current mode",
+      "slot": "Mode {n}",
+      "noRc": "No RC input: the active slot will highlight when the mode switch channel is received."
+    },
+    "esc": {
+      "calibrate": "Calibrate ESCs",
+      "dshot": "DShot ESCs are digital and need no calibration.",
+      "intro": "Teaches PWM ESCs the throttle range. ArduPilot does it on the next power-up after you start it here.",
+      "start": "Start ESC calibration",
+      "warning": "On the next power-up all motors will run up to full throttle signal and back during calibration. Propellers must be off.",
+      "step1": "Disconnect USB and the battery.",
+      "step2": "Connect the battery. The autopilot calibrates the ESCs (the ESCs beep); wait until it finishes.",
+      "step3": "Disconnect the battery again.",
+      "step4": "Reconnect normally and check the motors with the motor test."
+    },
+    "motors": {
+      "warning": "Motors will spin. Remove the propellers and keep clear of the vehicle.",
+      "throttle": "Throttle",
+      "duration": "Duration",
+      "order": "Motors are tested in ArduPilot's test order: A is usually front right, then clockwise.",
+      "motor": "Motor {m}",
+      "all": "All in sequence",
+      "stop": "Stop",
+      "armed": "Disarm the vehicle to test motors."
+    },
+    "accel": {
+      "title": "Accelerometer calibration",
+      "intro": "Hold the vehicle still in six positions when asked. Takes about a minute.",
+      "start": "Calibrate accelerometer",
+      "again": "Calibrate again",
+      "starting": "Starting…",
+      "step": "Position {n} of {of}",
+      "inPosition": "Done: vehicle is in position",
+      "sampling": "Measuring… keep still",
+      "success": "Calibration successful. Offsets saved.",
+      "failed": "Calibration failed. See the messages below and try again.",
+      "level": "Level",
+      "levelIntro": "Place the vehicle level and still, then press the button. Sets AHRS_TRIM so the HUD shows level.",
+      "levelButton": "Calibrate level",
+      "levelDone": "Level calibrated.",
+      "current": "Current values",
+      "pos": {
+        "level": "Level",
+        "left": "On its LEFT side",
+        "right": "On its RIGHT side",
+        "noseDown": "Nose DOWN",
+        "noseUp": "Nose UP",
+        "back": "On its BACK (upside down)"
+      }
+    },
+    "compass": {
+      "title": "Compasses",
+      "none": "No compass detected.",
+      "device": "Device",
+      "use": "Use",
+      "external": "External",
+      "orientation": "Orientation",
+      "offsets": "Offsets",
+      "calibrate": "Calibrate",
+      "intro": "Press start, then rotate the vehicle slowly through every orientation (each side down, nose up/down) until all bars reach 100%. Results are saved automatically when the fit is good enough (COMPASS_CAL_FIT).",
+      "start": "Start calibration",
+      "cancel": "Cancel",
+      "accept": "Accept results",
+      "n": "Compass {n}",
+      "fitness": "fitness {f}",
+      "saved": "saved",
+      "success": "Calibration successful. Reboot to apply the new offsets.",
+      "failed": "Calibration failed for at least one compass: rotate more slowly through all orientations, away from metal and magnets.",
+      "cancelled": "Calibration cancelled."
+    },
+    "radio": {
+      "title": "Radio calibration",
+      "noRc": "No RC input. Connect a receiver, check RC_PROTOCOLS (and the SERIALx_PROTOCOL of its port), and turn the transmitter on.",
+      "intro": "Press start, then move every stick and switch to its limits.",
+      "moving": "Move every stick and switch to its limits, then press Finish.",
+      "start": "Start",
+      "finish": "Finish",
+      "centre": "Centre all sticks and put the throttle down, then press OK.",
+      "staged": "{n} channels calibrated. Review below, then write the changes.",
+      "nothing": "No channel moved far enough. Nothing was changed.",
+      "channels": "Channel mapping"
+    }
   }
 }

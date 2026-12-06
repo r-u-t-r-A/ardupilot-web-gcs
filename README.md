@@ -35,7 +35,20 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Quick values: EKF and vibration with ArduPilot's thresholds, distance to home, and others.
   - RC input and servo output bars, labelled from RCMAP_*, RCn_OPTION and SERVOn_FUNCTION.
 
-Next: setup screens (phase 4), firmware flashing (5), Tauri (6).
+- **Phase 4 (done):** setup screens.
+  - A step list that shows what still needs doing, worked out from the vehicle's parameters.
+  - Frame and board orientation.
+  - Accelerometer calibration: guided six-position calibration plus level calibration.
+  - Onboard compass calibration: per-compass progress and fitness, accept/cancel, and compass
+    chips decoded from their device IDs.
+  - Radio calibration: skips channels that never moved, and stages the results for review.
+  - Servo outputs, flight modes (the active slot follows the switch), failsafes, battery
+    monitor (with a voltage/current calibration helper), serial ports.
+  - ESC calibration (not offered for DShot ESCs).
+  - Motor test, which requires confirming that the propellers are off.
+  - Every form stages its changes in the shared write-with-read-back flow.
+
+Next: firmware flashing (phase 5), Tauri (6).
 
 ## Quick start
 
@@ -96,7 +109,7 @@ npm run e2e         # Playwright, system Chrome: mock vehicle → bridge → app
 
 Against a real autopilot (opt-in, never run in CI). The UI talks to the board through
 `ws-bridge --serial`, because WebSerial's port prompt cannot be scripted. The test never arms or
-reboots, and never changes the flight mode. The one parameter it writes (`DISARM_DELAY` + 1) is
+reboots, never changes the flight mode, starts no calibration and never spins motors. The one parameter it writes (`DISARM_DELAY` + 1) is
 restored afterwards.
 
 ```sh

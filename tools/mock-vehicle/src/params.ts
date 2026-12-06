@@ -147,6 +147,19 @@ export function copterParams(): MockParam[] {
     ['FENCE_ACTION', 1, I8],
     ['FENCE_ALT_MAX', 100, F],
     ['FENCE_RADIUS', 300, F],
+    ['ESC_CALIBRATION', 0, I8],
+    ['AHRS_TRIM_X', 0, F],
+    ['AHRS_TRIM_Y', 0, F],
+    ['BATT_AMP_OFFSET', 0, F],
+    ['COMPASS_CAL_FIT', 16, F],
+    ['COMPASS_DEV_ID2', 131874, I32, 0],
+    ['COMPASS_USE2', 1, I8],
+    ['COMPASS_ORIENT2', 0, I8],
+    ['COMPASS_OFS2_X', -12.5, F, 0],
+    ['COMPASS_OFS2_Y', 4.25, F, 0],
+    ['COMPASS_OFS2_Z', 40, F, 0],
+    ['COMPASS_DEV_ID3', 0, I32],
+    ['COMPASS_USE3', 1, I8],
   ];
   for (let n = 1; n <= 8; n++) {
     list.push([`SERIAL${n}_PROTOCOL`, n <= 2 ? 2 : n === 3 ? 5 : -1, I8], [`SERIAL${n}_BAUD`, n <= 2 ? 57 : 115, I32], [`SERIAL${n}_OPTIONS`, 0, I16]);

@@ -178,6 +178,16 @@ export class ParamManager {
   }
 
   /**
+   * Ask for fresh values of specific parameters (e.g. after a calibration saved new offsets
+   * without announcing them). Replies update the cache and emit 'changed'.
+   */
+  requestRead(names: string[]): void {
+    for (const name of names) {
+      if (this.params.has(name)) this.link.send('PARAM_REQUEST_READ', { ...this.link.target(), param_id: name, param_index: -1 });
+    }
+  }
+
+  /**
    * Write one parameter and wait for the autopilot to echo it back.
    * Resolves with the stored value; rejects if it never confirms or stores something else
    * (e.g. the value was out of the range the firmware accepts).

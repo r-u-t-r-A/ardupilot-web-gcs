@@ -1,5 +1,5 @@
 import {
-  COPTER_MODE, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
+  ACCELCAL_VEHICLE_POS, COPTER_MODE, MAG_CAL_STATUS, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
   MAV_TYPE, MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
 import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
@@ -21,7 +21,20 @@ export interface SimVehicleOptions {
   dropParamEvery?: number;
   /** Drop every Nth MAVFTP data packet. */
   dropFtpEvery?: number;
+  /** Make the six-position accelerometer calibration fail at the end. */
+  accelCalFail?: boolean;
+  /** Milliseconds per 1% of compass calibration progress (default 30). */
+  magCalMsPerPct?: number;
 }
+
+const ACCEL_PROMPTS: Record<number, string> = {
+  1: 'Place vehicle level and press any key.',
+  2: 'Place vehicle on its LEFT side and press any key.',
+  3: 'Place vehicle on its RIGHT side and press any key.',
+  4: 'Place vehicle nose DOWN and press any key.',
+  5: 'Place vehicle nose UP and press any key.',
+  6: 'Place vehicle on its BACK and press any key.',
+};
 
 /**
  * A minimal fake ArduCopter: heartbeats, telemetry streams, STATUSTEXT, and the
@@ -37,6 +50,11 @@ export class SimVehicle {
   readonly params: MockParam[] = copterParams();
   private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
   private ftpFile?: Uint8Array;
+  /** Position the accel calibration is waiting for (undefined = not calibrating). */
+  accelCalPos?: number;
+  private magCal?: { pct: number[]; timer: ReturnType<typeof setInterval> };
+  /** Running motor test: outputs until `until`. */
+  private motorTest?: { first: number; count: number; pwm: number; seconds: number; start: number };
   private ftpSent = 0;
   private listSent = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -60,7 +78,7 @@ export class SimVehicle {
   private lastPrearmReport = -100;
   /** Boot banner. Re-sent when a GCS starts requesting streams, so late-attaching GCSes see it. */
   private banner(): void {
-    if (Date.now() - this.lastBanner < 2000) return;
+    if (Date.now() - this.lastBanner < 500) return; // one GCS connecting sends several stream requests at once
     this.lastBanner = Date.now();
     this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'ArduCopter V4.6.0 (mock)');
     this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Frame: QUAD/X');
@@ -69,6 +87,22 @@ export class SimVehicle {
   stop(): void {
     this.timers.forEach(clearInterval);
     this.timers = [];
+    if (this.magCal) clearInterval(this.magCal.timer);
+  }
+
+  param(name: string): number | undefined {
+    const i = this.paramIndex.get(name);
+    return i === undefined ? undefined : this.params[i].value;
+  }
+  setParam(name: string, value: number): void {
+    const i = this.paramIndex.get(name);
+    if (i === undefined) return;
+    this.params[i].value = value;
+    this.sendParam(i, 65535);
+  }
+
+  private toGcs(command: number, param1: number): void {
+    this.send('COMMAND_LONG', { target_system: 255, target_component: 190, command, param1 });
   }
 
   send<K extends MessageName>(name: K, data: Partial<MessageMap[K]>): void {
@@ -131,6 +165,60 @@ export class SimVehicle {
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.heartbeat();
         return;
+      case MAV_CMD.MAV_CMD_PREFLIGHT_CALIBRATION:
+        if (this.armed) return this.ack(c.command, MAV_RESULT.MAV_RESULT_DENIED);
+        if (c.param5 === 1) {
+          this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+          this.askAccelPosition(1);
+          return;
+        }
+        if (c.param5 === 2) {
+          this.setParam('AHRS_TRIM_X', 0.0042);
+          this.setParam('AHRS_TRIM_Y', -0.0031);
+          this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Trim OK: roll=0.24 pitch=-0.18');
+          return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        }
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
+      case MAV_CMD.MAV_CMD_ACCELCAL_VEHICLE_POS: {
+        const pos = this.accelCalPos;
+        if (pos === undefined || c.param1 !== pos) return this.ack(c.command, MAV_RESULT.MAV_RESULT_FAILED);
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        setTimeout(() => {
+          if (pos < 6) return this.askAccelPosition(pos + 1);
+          this.accelCalPos = undefined;
+          if (this.opts.accelCalFail) {
+            this.statustext(MAV_SEVERITY.MAV_SEVERITY_CRITICAL, 'Calibration FAILED');
+            this.toGcs(MAV_CMD.MAV_CMD_ACCELCAL_VEHICLE_POS, ACCELCAL_VEHICLE_POS.ACCELCAL_VEHICLE_POS_FAILED);
+            return;
+          }
+          this.setParam('INS_ACCOFFS_X', 0.0731);
+          this.setParam('INS_ACCOFFS_Y', -0.0412);
+          this.setParam('INS_ACCOFFS_Z', 0.1987);
+          this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Calibration successful');
+          this.toGcs(MAV_CMD.MAV_CMD_ACCELCAL_VEHICLE_POS, ACCELCAL_VEHICLE_POS.ACCELCAL_VEHICLE_POS_SUCCESS);
+        }, 150); // "sampling"
+        return;
+      }
+      case MAV_CMD.MAV_CMD_DO_START_MAG_CAL:
+        if (this.armed) return this.ack(c.command, MAV_RESULT.MAV_RESULT_DENIED);
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.startMagCal();
+        return;
+      case MAV_CMD.MAV_CMD_DO_CANCEL_MAG_CAL:
+        if (this.magCal) clearInterval(this.magCal.timer);
+        this.magCal = undefined;
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+      case MAV_CMD.MAV_CMD_DO_ACCEPT_MAG_CAL:
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+      case MAV_CMD.MAV_CMD_DO_MOTOR_TEST: {
+        // ArduPilot refuses motor tests while armed
+        if (this.armed) return this.ack(c.command, MAV_RESULT.MAV_RESULT_FAILED);
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.motorTest = c.param3 > 0 && c.param4 > 0
+          ? { first: c.param1, count: Math.max(1, c.param5), pwm: Math.round(1000 + c.param3 * 10), seconds: c.param4, start: Date.now() }
+          : undefined;
+        return;
+      }
       case MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.reportPrearm();
@@ -158,6 +246,43 @@ export class SimVehicle {
       default:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
     }
+  }
+
+  private askAccelPosition(pos: number): void {
+    this.accelCalPos = pos;
+    this.statustext(MAV_SEVERITY.MAV_SEVERITY_CRITICAL, ACCEL_PROMPTS[pos]);
+    this.toGcs(MAV_CMD.MAV_CMD_ACCELCAL_VEHICLE_POS, pos);
+  }
+
+  /** Compasses with a device id calibrate; progress then a report each, like ArduPilot's CompassCalibrator. */
+  private startMagCal(): void {
+    if (this.magCal) clearInterval(this.magCal.timer);
+    const ids = [0, 1, 2].filter((i) => (this.param(i === 0 ? 'COMPASS_DEV_ID' : `COMPASS_DEV_ID${i + 1}`) ?? 0) !== 0);
+    const pct = ids.map(() => 0);
+    const timer = setInterval(() => {
+      ids.forEach((id, k) => {
+        if (pct[k] > 100) return;
+        pct[k] = Math.min(100, pct[k] + 1 + k); // second compass a bit faster
+        const status = pct[k] < 50 ? MAG_CAL_STATUS.MAG_CAL_RUNNING_STEP_ONE : MAG_CAL_STATUS.MAG_CAL_RUNNING_STEP_TWO;
+        this.send('MAG_CAL_PROGRESS', { compass_id: id, cal_mask: (1 << ids.length) - 1, cal_status: status, attempt: 1, completion_pct: pct[k], completion_mask: new Uint8Array(10) });
+        if (pct[k] === 100) {
+          pct[k] = 101;
+          const ofs: [number, number, number] = [42.5 + id * 10, -118.25 - id * 5, 23.75 + id];
+          const suffix = id === 0 ? '' : String(id + 1);
+          ['X', 'Y', 'Z'].forEach((a, j) => this.setParam(`COMPASS_OFS${suffix}_${a}`, ofs[j]));
+          this.send('MAG_CAL_REPORT', {
+            compass_id: id, cal_mask: (1 << ids.length) - 1, cal_status: MAG_CAL_STATUS.MAG_CAL_SUCCESS, autosaved: 1,
+            fitness: 6.5 + id * 2.1, ofs_x: ofs[0], ofs_y: ofs[1], ofs_z: ofs[2], diag_x: 1.01, diag_y: 0.99, diag_z: 1.0,
+            orientation_confidence: 8.4, old_orientation: 0, new_orientation: 0, scale_factor: 1,
+          });
+        }
+      });
+      if (pct.every((p) => p > 100)) {
+        clearInterval(timer);
+        this.magCal = undefined;
+      }
+    }, this.opts.magCalMsPerPct ?? 30);
+    this.magCal = { pct, timer };
   }
 
   /** Like ArduPilot: arming is refused while the accelerometers are uncalibrated (all offsets 0). */
@@ -284,14 +409,19 @@ export class SimVehicle {
     });
     // Sticks moving slowly; ch5 = flight mode switch, ch7 = a 2-position switch
     const stick = (phase: number) => Math.round(1500 + 400 * Math.sin(t * 0.8 + phase));
+    // Throttle (ch3) sweeps its full 1100-1900 range every ~4 s
     this.send('RC_CHANNELS', {
       time_boot_ms: Math.round(t * 1000), chancount: 8, rssi: 220,
-      chan1_raw: stick(0), chan2_raw: stick(1.5), chan3_raw: Math.round(1100 + 400 * (1 + Math.sin(t * 0.5)) / 2), chan4_raw: stick(3),
+      chan1_raw: stick(0), chan2_raw: stick(1.5), chan3_raw: Math.round(1100 + 400 * (1 + Math.sin(t * 1.6))), chan4_raw: stick(3),
       chan5_raw: 1165, chan6_raw: 1500, chan7_raw: 1000, chan8_raw: 2000,
       chan9_raw: 65535, chan10_raw: 65535, chan11_raw: 65535, chan12_raw: 65535, chan13_raw: 65535, chan14_raw: 65535,
       chan15_raw: 65535, chan16_raw: 65535, chan17_raw: 65535, chan18_raw: 65535,
     });
-    const motor = (n: number) => (this.armed ? Math.round(1150 + 40 * Math.sin(t * 2 + n)) : 1000);
+    const mt = this.motorTest;
+    const elapsed = mt ? (Date.now() - mt.start) / 1000 : 0;
+    if (mt && elapsed >= mt.seconds * mt.count) this.motorTest = undefined;
+    const testing = this.motorTest ? mt!.first + Math.floor(elapsed / mt!.seconds) : 0; // 1-based output under test
+    const motor = (n: number) => (this.armed ? Math.round(1150 + 40 * Math.sin(t * 2 + n)) : testing === n + 1 ? mt!.pwm : 1000);
     this.send('SERVO_OUTPUT_RAW', {
       time_usec: Math.round(t * 1e6) >>> 0, port: 0,
       servo1_raw: motor(0), servo2_raw: motor(1), servo3_raw: motor(2), servo4_raw: motor(3),

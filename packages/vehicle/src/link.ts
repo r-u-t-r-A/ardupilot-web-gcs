@@ -4,6 +4,7 @@ import {
 } from '@gcs/mavlink';
 import { firmwareForType, modeName } from './modes.ts';
 import { ParamManager, type ParamEvent } from './params.ts';
+import { CalibrationManager, type CalState } from './cal.ts';
 import { decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
@@ -17,6 +18,7 @@ export interface GcsLinkOptions {
   /** Telemetry rates requested from the autopilot, Hz per MAV_DATA_STREAM group. */
   streamRates?: Partial<Record<MAV_DATA_STREAM, number>>;
   onParams?(e: ParamEvent): void;
+  onCal?(s: CalState): void;
   /** Fetch all parameters as soon as a vehicle is found (default true). */
   autoLoadParams?: boolean;
 }
@@ -68,6 +70,7 @@ export class GcsLink {
   vehicle: VehicleState | null = null;
   status: LinkSnapshot['status'] = 'waiting';
   readonly params: ParamManager;
+  readonly cal: CalibrationManager;
 
   private handlers = new Map<number, Set<Handler>>();
   private active = new Map<number, Pending>();
@@ -81,6 +84,7 @@ export class GcsLink {
 
   constructor(private readonly opts: GcsLinkOptions) {
     this.params = new ParamManager(this, (e) => opts.onParams?.(e));
+    this.cal = new CalibrationManager(this, (s) => opts.onCal?.(s));
   }
 
   start(): void {

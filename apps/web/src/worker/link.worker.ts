@@ -25,6 +25,7 @@ function createLink(): GcsLink {
     onChange: scheduleSnapshot,
     onStatusText: (text) => post({ t: 'text', text }),
     onParams: (e) => post({ t: 'params', e }),
+    onCal: (s) => post({ t: 'cal', s }),
   });
 }
 
@@ -36,6 +37,16 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),
   runPrearmChecks: () => link.runPrearmChecks(),
+  startAccel: () => link.cal.startAccel(),
+  confirmAccelPosition: () => link.cal.confirmAccelPosition(),
+  resetAccel: async () => link.cal.resetAccel(),
+  levelCal: () => link.cal.levelCal(),
+  startCompass: () => link.cal.startCompass(),
+  acceptCompass: () => link.cal.acceptCompass(),
+  cancelCompass: () => link.cal.cancelCompass(),
+  motorTest: (motor: number, pct: number, s: number, count?: number) => link.cal.motorTest(motor, pct, s, count),
+  readParams: async (names: string[]) => link.params.requestRead(names),
+  setStreamRate: async (stream: number, hz: number) => link.requestStreams({ [stream]: hz }),
 };
 
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {

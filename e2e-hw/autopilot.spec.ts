@@ -101,3 +101,52 @@ test('real autopilot: flight data screen (read-only: never arms or changes mode)
   // Read-only guarantee
   await expect(page.getByRole('button', { name: 'Arm', exact: true })).toBeVisible();
 });
+
+test('real autopilot: setup pages (read-only: no calibration, no writes, no motors)', async ({ page }) => {
+  const log = (s: string) => console.log(s);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await page.getByRole('link', { name: 'Setup' }).click();
+  await expect(page.locator('.steps')).toBeVisible({ timeout: 150_000 }); // waits for the parameter load
+  await expect(page.getByText(/docs: /).or(page.locator('.steps'))).toBeVisible();
+  await page.waitForTimeout(2000); // docs
+  for (const a of await page.locator('.steps a').all()) {
+    log(`step ${(await a.innerText()).replace(/\n/g, ' ').trim().padEnd(18)} ${(await a.getAttribute('class'))?.replace(/step|router-link\S*/g, '').trim() || '-'}`);
+  }
+  const pf = await page.locator('.prearm').innerText().catch(() => '');
+  if (pf) log(`pre-arm banner: ${pf.replace(/\n/g, ' ')}`);
+
+  const visit = async (name: string) => {
+    await page.locator('.steps').getByRole('link', { name, exact: true }).click();
+    await page.waitForTimeout(800);
+  };
+  await visit('Frame');
+  for (const r of await page.locator('.prow').all()) {
+    log(`frame: ${(await r.locator('code').innerText())} = ${await r.locator('select option:checked, input').first().evaluate((e) => (e as HTMLSelectElement).selectedOptions?.[0]?.text ?? (e as HTMLInputElement).value)}`);
+  }
+  await visit('Compass');
+  for (const r of await page.locator('.card').first().locator('.row:not(.head)').all()) {
+    log(`compass: ${(await r.innerText()).replace(/\s*\n\s*/g, ' | ')}`);
+  }
+  await visit('Serial ports');
+  for (const r of await page.locator('.row:not(.head)').all()) {
+    const port = await r.locator('span').first().innerText();
+    const proto = await r.locator('select').first().evaluate((e) => (e as HTMLSelectElement).selectedOptions[0]?.text).catch(() => '?');
+    log(`serial: ${port.padEnd(22)} ${proto}`);
+  }
+  await visit('Flight modes');
+  log(`modes: ${(await page.locator('.modes-top').innerText()).replace(/\n/g, ' ')}`);
+  await visit('Radio');
+  log(`radio: ${(await page.locator('.card').first().innerText()).split('\n').slice(0, 3).join(' | ')}`);
+  await visit('Battery monitor');
+  log(`battery: ${(await page.locator('.prow').first().innerText()).split('\n').slice(0, 2).join(' ')} = ${await page.locator('.prow').first().locator('select option:checked').innerText()}`);
+  await visit('Motor test');
+  log(`motor test buttons: ${(await page.getByRole('button', { name: /^Motor [A-Z]$/ }).allInnerTexts()).join(', ')}`);
+  await visit('Accelerometer');
+  log(`accel: ${(await page.locator('dl').innerText()).replace(/\n/g, ' ')}`);
+  await page.screenshot({ path: 'e2e/screenshots/hw-setup.png' });
+  // Read-only guarantee: nothing staged or written
+  await expect(page.locator('.pending-bar')).toHaveCount(0);
+});
