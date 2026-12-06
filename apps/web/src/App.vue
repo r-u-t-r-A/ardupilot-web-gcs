@@ -2,17 +2,16 @@
 import { isWebSerialSupported } from '@gcs/transport';
 import ConnectionBar from './components/ConnectionBar.vue';
 import StatusBar from './components/StatusBar.vue';
-import OverviewView from './views/OverviewView.vue';
 
 const serialOk = isWebSerialSupported();
 const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
 // Later phases plug in here; shown disabled so the layout is final from day one.
 const nav = [
-  { key: 'overview', enabled: true },
-  { key: 'setup', enabled: false },
-  { key: 'parameters', enabled: false },
-  { key: 'flightData', enabled: false },
-  { key: 'firmware', enabled: false },
+  { key: 'overview', to: '/' },
+  { key: 'setup' },
+  { key: 'parameters', to: '/parameters' },
+  { key: 'flightData' },
+  { key: 'firmware' },
 ] as const;
 </script>
 
@@ -27,18 +26,13 @@ const nav = [
   <div v-if="!serialOk" class="banner">{{ $t('browser.noSerial') }}</div>
   <div class="body">
     <nav>
-      <button
-        v-for="n in nav"
-        :key="n.key"
-        :class="{ active: n.key === 'overview' }"
-        :disabled="!n.enabled"
-        :title="n.enabled ? undefined : $t('nav.comingSoon')"
-      >
-        {{ $t(`nav.${n.key}`) }}
-      </button>
+      <template v-for="n in nav" :key="n.key">
+        <RouterLink v-if="'to' in n" :to="n.to" class="nav-item">{{ $t(`nav.${n.key}`) }}</RouterLink>
+        <span v-else class="nav-item disabled" :title="$t('nav.comingSoon')">{{ $t(`nav.${n.key}`) }}</span>
+      </template>
     </nav>
     <main>
-      <OverviewView />
+      <RouterView />
     </main>
   </div>
   <StatusBar />
@@ -85,19 +79,31 @@ nav {
   flex: none;
   border-right: 1px solid var(--border);
 }
-nav button {
-  text-align: left;
-  background: transparent;
-  border-color: transparent;
+.nav-item {
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.375rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
 }
-nav button.active {
+.nav-item:hover:not(.disabled) {
+  background: var(--accent-bg);
+}
+.nav-item.router-link-exact-active {
   background: var(--accent-bg);
   color: var(--accent);
+}
+.nav-item.disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 main {
   flex: 1;
   overflow: auto;
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 @media (max-width: 40rem) {
   .body { flex-direction: column; }

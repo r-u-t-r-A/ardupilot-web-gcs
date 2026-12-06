@@ -24,6 +24,7 @@ function createLink(): GcsLink {
     send: (bytes) => post({ t: 'tx', bytes }, [bytes.buffer]),
     onChange: scheduleSnapshot,
     onStatusText: (text) => post({ t: 'text', text }),
+    onParams: (e) => post({ t: 'params', e }),
   });
 }
 
@@ -31,6 +32,9 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   arm: (arm: boolean, force?: boolean) => link.arm(arm, force),
   setMode: (mode: number) => link.setMode(mode),
   command: (cmd: number, params: number[]) => link.command(cmd, params),
+  refreshParams: async () => void link.params.fetchAll(),
+  setParam: (name: string, value: number) => link.params.set(name, value),
+  reboot: () => link.reboot(),
 };
 
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {

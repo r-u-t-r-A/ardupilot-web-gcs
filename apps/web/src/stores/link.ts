@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue';
 import type { Transport } from '@gcs/transport';
 import type { LinkSnapshot, StatusText } from '@gcs/vehicle';
 import type { FromWorker, LinkApi, LinkMethod, ToWorker } from '../worker/protocol.ts';
+import { useParamsStore } from './params.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 
@@ -40,6 +41,9 @@ export const useLinkStore = defineStore('link', () => {
         case 'snap':
           snapshot.value = m.snap;
           break;
+        case 'params':
+          useParamsStore().onEvent(m.e);
+          break;
         case 'text':
           texts.value = [...texts.value.slice(-(MAX_TEXTS - 1)), m.text];
           break;
@@ -63,6 +67,7 @@ export const useLinkStore = defineStore('link', () => {
     transportLabel.value = t.label;
     snapshot.value = null;
     texts.value = [];
+    useParamsStore().reset();
     transport = t;
     try {
       await t.open({

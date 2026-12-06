@@ -1,7 +1,9 @@
 import {
-  COPTER_MODE, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_RESULT, MAV_SEVERITY, MAV_STATE, MAV_TYPE,
-  MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
+  COPTER_MODE, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
+  MAV_TYPE, MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
+import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
+import { copterParams, type MockParam } from './params.ts';
 
 export interface SimVehicleOptions {
   send(bytes: Uint8Array): void;
@@ -10,6 +12,12 @@ export interface SimVehicleOptions {
   dropCommands?: number;
   /** Refuse to arm (simulates a failed pre-arm check). */
   prearmFail?: boolean;
+  /** Don't advertise MAVFTP (forces the PARAM_REQUEST_LIST path). */
+  noFtp?: boolean;
+  /** Drop every Nth PARAM_VALUE of a PARAM_REQUEST_LIST stream. */
+  dropParamEvery?: number;
+  /** Drop every Nth MAVFTP data packet. */
+  dropFtpEvery?: number;
 }
 
 /**
@@ -23,6 +31,11 @@ export class SimVehicle {
   customMode = COPTER_MODE.COPTER_MODE_STABILIZE as number;
   streaming = false;
   received: string[] = [];
+  readonly params: MockParam[] = copterParams();
+  private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
+  private ftpFile?: Uint8Array;
+  private ftpSent = 0;
+  private listSent = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
   private t0 = Date.now();
   private dropCommands: number;
@@ -79,6 +92,13 @@ export class SimVehicle {
         this.banner();
       }
       if (m.name === 'COMMAND_LONG') this.onCommand(m.data);
+      if (m.name === 'PARAM_REQUEST_LIST') this.streamParams();
+      if (m.name === 'PARAM_REQUEST_READ') {
+        const i = m.data.param_index >= 0 ? m.data.param_index : this.paramIndex.get(m.data.param_id);
+        if (i !== undefined && this.params[i]) this.sendParam(i);
+      }
+      if (m.name === 'PARAM_SET') this.onParamSet(m.data);
+      if (m.name === 'FILE_TRANSFER_PROTOCOL') this.onFtp(decodeFtp(m.data.payload));
     }
   }
 
@@ -119,11 +139,103 @@ export class SimVehicle {
           board_version: 140 << 16,
           vendor_id: 0x1209,
           product_id: 0x5741,
-          capabilities: 0xfbefn,
+          capabilities: this.opts.noFtp ? 0xfbefn & ~BigInt(MAV_PROTOCOL_CAPABILITY.MAV_PROTOCOL_CAPABILITY_FTP) : 0xfbefn,
         });
         return;
       default:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
+    }
+  }
+
+  // ---- parameters --------------------------------------------------------------
+
+  private sendParam(i: number, index = i): void {
+    const p = this.params[i];
+    this.send('PARAM_VALUE', { param_id: p.name, param_value: p.value, param_type: p.type, param_count: this.params.length, param_index: index });
+  }
+
+  /** Streams the whole list in small batches, like ArduPilot's rate-limited sender. */
+  private streamParams(): void {
+    let i = 0;
+    const batch = () => {
+      for (let n = 0; n < 50 && i < this.params.length; n++, i++) {
+        if (this.opts.dropParamEvery && ++this.listSent % this.opts.dropParamEvery === 0) continue;
+        this.sendParam(i);
+      }
+      if (i < this.params.length) setTimeout(batch, 2);
+    };
+    batch();
+  }
+
+  private onParamSet(d: MessageMap['PARAM_SET']): void {
+    const i = this.paramIndex.get(d.param_id);
+    if (i === undefined) return; // ArduPilot ignores unknown names
+    const p = this.params[i];
+    if (p.name !== 'FORMAT_VERSION') {
+      // ArduPilot constrains to the storage type, e.g. INT8 keeps -128..127
+      const limits: Record<number, [number, number]> = { 2: [-128, 127], 4: [-32768, 32767] };
+      const [lo, hi] = limits[p.type] ?? [-Infinity, Infinity];
+      p.value = Math.min(hi, Math.max(lo, storedValue(p.type, d.param_value)));
+    }
+    this.sendParam(i);
+  }
+
+  // ---- MAVFTP (just enough of ArduPilot's server for @PARAM/param.pck) ------------
+
+  private ftpReply(req: FtpPacket, r: Partial<FtpPacket>, seqOffset = 1): void {
+    this.send('FILE_TRANSFER_PROTOCOL', {
+      target_network: 0, target_system: 255, target_component: 190,
+      payload: encodeFtp({ session: req.session, reqOpcode: req.opcode, ...r, seq: (req.seq + seqOffset) & 0xffff }),
+    });
+  }
+  private ftpNak(req: FtpPacket, err: FtpErr): void {
+    this.ftpReply(req, { opcode: FtpOp.Nak, data: Uint8Array.of(err), size: 1 });
+  }
+  /** Returns false if this data packet should be "lost". */
+  private ftpKeep(): boolean {
+    return !(this.opts.dropFtpEvery && ++this.ftpSent % this.opts.dropFtpEvery === 0);
+  }
+
+  private onFtp(req: FtpPacket): void {
+    switch (req.opcode) {
+      case FtpOp.ResetSessions:
+      case FtpOp.TerminateSession:
+        this.ftpFile = undefined;
+        return this.ftpReply(req, { opcode: FtpOp.Ack, size: 0 });
+      case FtpOp.OpenFileRO: {
+        const path = new TextDecoder().decode(req.data);
+        if (this.ftpFile) return this.ftpNak(req, FtpErr.NoSessionsAvailable);
+        if (!path.startsWith('@PARAM/param.pck')) return this.ftpNak(req, FtpErr.FileNotFound);
+        this.ftpFile = packParams(this.params, { withDefaults: path.includes('withdefaults=1'), blockSize: 110 });
+        const size = new Uint8Array(4);
+        new DataView(size.buffer).setUint32(0, this.ftpFile.length, true);
+        return this.ftpReply(req, { opcode: FtpOp.Ack, session: 0, data: size, size: 4 });
+      }
+      case FtpOp.ReadFile: {
+        const f = this.ftpFile;
+        if (!f) return this.ftpNak(req, FtpErr.InvalidSession);
+        if (req.offset >= f.length) return this.ftpNak(req, FtpErr.EOF);
+        const data = f.subarray(req.offset, req.offset + Math.min(req.size, FTP_MAX_DATA));
+        if (this.ftpKeep()) this.ftpReply(req, { opcode: FtpOp.Ack, offset: req.offset, data, size: data.length });
+        return;
+      }
+      case FtpOp.BurstReadFile: {
+        const f = this.ftpFile;
+        if (!f) return this.ftpNak(req, FtpErr.InvalidSession);
+        const size = Math.min(req.size, FTP_MAX_DATA);
+        let off = req.offset;
+        for (let n = 1; n <= 30; n++) {
+          if (off >= f.length) return this.ftpNak(req, FtpErr.EOF);
+          const data = f.subarray(off, off + size);
+          const last = n === 30 && off + data.length < f.length;
+          if (this.ftpKeep()) this.ftpReply(req, { opcode: FtpOp.Ack, offset: off, data, size: data.length, burstComplete: last ? 1 : 0 }, n);
+          off += data.length;
+        }
+        if (off >= f.length) this.ftpNak(req, FtpErr.EOF);
+        return;
+      }
+      default:
+        return this.ftpNak(req, FtpErr.UnknownCommand);
     }
   }
 

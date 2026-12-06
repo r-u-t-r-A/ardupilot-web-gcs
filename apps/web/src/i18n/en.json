@@ -1,5 +1,7 @@
 {
-  "app": { "title": "ArduPilot Web GCS" },
+  "app": {
+    "title": "ArduPilot Web GCS"
+  },
   "nav": {
     "overview": "Overview",
     "setup": "Setup",
@@ -66,5 +68,63 @@
     "allHealthy": "All enabled sensors healthy",
     "unhealthy": "Unhealthy"
   },
-  "messages": { "title": "Messages", "empty": "No messages yet" }
+  "messages": {
+    "title": "Messages",
+    "empty": "No messages yet"
+  },
+  "params": {
+    "search": "Search parameters",
+    "pendingOnly": "Pending changes",
+    "nonDefault": "Changed from default",
+    "refresh": "Refresh",
+    "loadFile": "Load file…",
+    "saveFile": "Save file",
+    "discard": "Discard",
+    "write": "No changes to write | Write {n} change | Write {n} changes",
+    "writing": "Writing {done} / {total}…",
+    "loading": "Loading parameters…",
+    "loadingProgress": "Loading parameters ({method}): {received} / {total}",
+    "loadingBytes": "Loading parameters (MAVFTP): {kb} KB",
+    "loadFailed": "Could not load parameters: {error}",
+    "loaded": "{n} parameters via {method} in {s} s",
+    "docs": "docs: {label}",
+    "docsLoading": "loading docs…",
+    "docsFailed": "no docs ({error})",
+    "notConnected": "Connect a vehicle to see its parameters.",
+    "colName": "Name",
+    "colValue": "Value",
+    "colUnits": "Units",
+    "colDefault": "Default",
+    "colDescription": "Description",
+    "noMatch": "No parameters match.",
+    "rebootNeeded": "Some written parameters only take effect after a reboot.",
+    "reboot": "Reboot now",
+    "invalid": "Not a number",
+    "notInteger": "Must be a whole number",
+    "outOfRange": "Outside the documented range {low} … {high}",
+    "readOnly": "Read-only",
+    "rebootRequired": "Reboot required",
+    "range": "Range",
+    "increment": "Increment",
+    "default": "Default",
+    "values": "Values",
+    "bits": "Bits",
+    "selectHint": "Select a parameter to see its documentation.",
+    "unlisted": "{v} (not in list)",
+    "edit": "Edit bits",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "compareTitle": "Compare with {file}",
+    "compareNone": "Every parameter in the file already matches the vehicle.",
+    "compareSkipped": "Skipped {n} volatile parameters (calibration counters, ground pressure…).",
+    "compareErrors": "{n} lines could not be read.",
+    "compareCurrent": "Vehicle",
+    "compareFile": "File",
+    "notOnVehicle": "not on this vehicle",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "stage": "Stage {n} change | Stage {n} changes",
+    "staged": "Changes are staged: review them, then press Write.",
+    "searchHint": "Matches parameter names, titles and descriptions"
+  }
 }

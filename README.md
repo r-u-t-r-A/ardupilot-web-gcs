@@ -9,15 +9,23 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
 
 ## Status
 
-Phases 0–1 are done:
+- **Phase 1 (done):** link core.
+  - MAVLink v1/v2 codec, generated from the ArduPilot dialect XMLs
+  - Transports: WebSerial and WebSocket
+  - The MAVLink link runs in a Web Worker
+  - Vehicle detection, telemetry, command queue with retries, STATUSTEXT
+  - Overview screen
+- **Phase 2 (done):** parameters.
+  - Parameters load over MAVFTP (`@PARAM/param.pck`, with defaults) and fall back to
+    `PARAM_REQUEST_LIST` with re-requests of missing values.
+  - Parameter docs come from autotest.ardupilot.org, matched to the firmware version and cached
+    for offline use.
+  - The editor has a virtualised table, search, dropdowns for value lists, bitmask checkboxes,
+    range warnings, write with read-back check, and a reboot prompt.
+  - `.param` files: save, and load with a compare dialog. Mission Planner, MAVProxy and QGC formats
+    are supported.
 
-- MAVLink v1/v2 codec, generated from the ArduPilot dialect XMLs
-- Transports: WebSerial and WebSocket
-- The MAVLink link runs in a Web Worker
-- Vehicle detection, telemetry, command queue with retries, STATUSTEXT
-- Overview screen
-
-Next: parameters (phase 2), flight data (3), setup screens (4), firmware flashing (5), Tauri (6).
+Next: flight data (phase 3), setup screens (4), firmware flashing (5), Tauri (6).
 
 ## Quick start
 
@@ -56,10 +64,11 @@ log out and back in.
 |---|---|
 | `packages/mavlink` | XML → TS generator (`npm run gen`), streaming parser, serializer, CRC |
 | `packages/transport` | `Transport` interface (like MP's `ICommsSerial`): WebSerial, WebSocket |
-| `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands. No DOM; runs in the worker and in Node tests |
+| `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands, parameters, MAVFTP client, `.param` files. No DOM; runs in the worker and in Node tests |
+| `packages/param-meta` | `apm.pdef.xml` parser and documentation URLs |
 | `apps/web` | Vue 3 + Pinia + vue-i18n + PWA |
 | `tools/ws-bridge` | UDP/TCP ↔ WebSocket relay |
-| `tools/mock-vehicle` | Fake ArduCopter, used by tests and for UI work |
+| `tools/mock-vehicle` | Fake ArduCopter (about 1000 params, MAVFTP server, optional packet loss), used by tests and for UI work |
 
 ### Why it stays responsive
 

@@ -3,6 +3,7 @@ import {
   MESSAGE_IDS, type AnyMavMessage, type MavMessage, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
 import { firmwareForType, modeName } from './modes.ts';
+import { ParamManager, type ParamEvent } from './params.ts';
 import { decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
@@ -15,6 +16,9 @@ export interface GcsLinkOptions {
   linkLostMs?: number;
   /** Telemetry rates requested from the autopilot, Hz per MAV_DATA_STREAM group. */
   streamRates?: Partial<Record<MAV_DATA_STREAM, number>>;
+  onParams?(e: ParamEvent): void;
+  /** Fetch all parameters as soon as a vehicle is found (default true). */
+  autoLoadParams?: boolean;
 }
 
 export interface CommandOptions {
@@ -62,6 +66,7 @@ export class GcsLink {
   readonly statusTexts: StatusText[] = [];
   vehicle: VehicleState | null = null;
   status: LinkSnapshot['status'] = 'waiting';
+  readonly params: ParamManager;
 
   private handlers = new Map<number, Set<Handler>>();
   private active = new Map<number, Pending>();
@@ -72,7 +77,9 @@ export class GcsLink {
   private messagesPerSecond = 0;
   private chunks = new Map<number, string>();
 
-  constructor(private readonly opts: GcsLinkOptions) {}
+  constructor(private readonly opts: GcsLinkOptions) {
+    this.params = new ParamManager(this, (e) => opts.onParams?.(e));
+  }
 
   start(): void {
     this.stop();
@@ -81,6 +88,7 @@ export class GcsLink {
   }
 
   stop(): void {
+    this.params.cancel();
     this.timers.forEach(clearInterval);
     this.timers = [];
     for (const p of [...this.active.values()]) p.resolve(MAV_RESULT.MAV_RESULT_FAILED);
@@ -123,7 +131,7 @@ export class GcsLink {
   waitFor<K extends MessageName>(name: K, timeoutMs: number, match: (msg: MavMessage<K>) => boolean = () => true): Promise<MavMessage<K>> {
     return new Promise((resolve, reject) => {
       const off = this.on(name, (m) => {
-        if (!this.fromVehicle(m) || !match(m)) return;
+        if (!this.isFromVehicle(m) || !match(m)) return;
         clearTimeout(timer);
         off();
         resolve(m);
@@ -135,7 +143,7 @@ export class GcsLink {
     });
   }
 
-  private fromVehicle(m: { sysid: number; compid: number }): boolean {
+  isFromVehicle(m: { sysid: number; compid: number }): boolean {
     return !!this.vehicle && m.sysid === this.vehicle.sysid && m.compid === this.vehicle.compid;
   }
 
@@ -146,7 +154,7 @@ export class GcsLink {
       if (this.vehicle && m.sysid === this.vehicle.sysid) this.onStatusText(m);
       return false;
     }
-    if (!this.fromVehicle(m)) return false;
+    if (!this.isFromVehicle(m)) return false;
     const v = this.vehicle!;
     switch (m.name) {
       case 'ATTITUDE':
@@ -191,7 +199,7 @@ export class GcsLink {
       if (d.autopilot === MAV_AUTOPILOT.MAV_AUTOPILOT_INVALID || d.type === MAV_TYPE.MAV_TYPE_GCS) return false;
       this.vehicle = newVehicle(m.sysid, m.compid);
       this.onVehicleFound();
-    } else if (!this.fromVehicle(m)) {
+    } else if (!this.isFromVehicle(m)) {
       return false;
     }
     const v = this.vehicle;
@@ -209,8 +217,12 @@ export class GcsLink {
 
   private onVehicleFound(): void {
     this.requestStreams();
-    // Fire and forget: older firmware may not answer, the UI just shows no version.
-    void this.requestMessage('AUTOPILOT_VERSION').catch(() => undefined);
+    // Older firmware may not answer; the UI then shows no version and params load without FTP.
+    void this.requestMessage('AUTOPILOT_VERSION', 2000, { retries: 1 })
+      .catch(() => undefined)
+      .then(() => {
+        if (this.opts.autoLoadParams !== false && this.vehicle) void this.params.fetchAll();
+      });
   }
 
   /** ArduPilot splits long STATUSTEXTs into 50-char chunks sharing a non-zero id. */
@@ -247,7 +259,7 @@ export class GcsLink {
     this.opts.send(this.serializer.encode(name, data));
   }
 
-  private target() {
+  target() {
     return { target_system: this.vehicle?.sysid ?? 1, target_component: this.vehicle?.compid ?? 1 };
   }
 
@@ -329,15 +341,15 @@ export class GcsLink {
   private ackOff?: () => void;
   private ensureAckHandler(): void {
     this.ackOff ??= this.on('COMMAND_ACK', (m) => {
-      if (!this.fromVehicle(m)) return;
+      if (!this.isFromVehicle(m)) return;
       this.active.get(m.data.command)?.onAck(m.data.result, m.data.progress);
     });
   }
 
   /** MAV_CMD_REQUEST_MESSAGE, resolving with the requested message itself. */
-  async requestMessage<K extends MessageName>(name: K, timeoutMs = 2000): Promise<MavMessage<K>> {
+  async requestMessage<K extends MessageName>(name: K, timeoutMs = 2000, opts?: CommandOptions): Promise<MavMessage<K>> {
     const reply = this.waitFor(name, timeoutMs);
-    const result = await this.command(MAV_CMD.MAV_CMD_REQUEST_MESSAGE, [MESSAGE_IDS[name]]);
+    const result = await this.command(MAV_CMD.MAV_CMD_REQUEST_MESSAGE, [MESSAGE_IDS[name]], opts);
     if (result !== MAV_RESULT.MAV_RESULT_ACCEPTED) {
       reply.catch(() => undefined);
       throw new Error(`Request for ${name} refused: ${MAV_RESULT[result]}`);
@@ -348,6 +360,11 @@ export class GcsLink {
   /** Arm or disarm. force=true bypasses pre-arm checks (magic value 21196, as in Mission Planner). */
   arm(arm: boolean, force = false): Promise<MAV_RESULT> {
     return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0]);
+  }
+
+  /** Reboot the autopilot (MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, param1 = 1). Over USB the port goes away. */
+  reboot(): Promise<MAV_RESULT> {
+    return this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [1], { retries: 1 });
   }
 
   setMode(customMode: number): Promise<MAV_RESULT> {

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of autotest.ardupilot.org/Parameters/versioned/Copter/stable-4.6.0/apm.pdef.xml -->
+<paramfile>
+  <vehicles>
+    <parameters name="ArduCopter">
+      <param humanName="Frame Class" name="ArduCopter:FRAME_CLASS" documentation="Controls major frame class for multicopter component" user="Standard">
+        <values>
+          <value code="0">Undefined</value>
+          <value code="1">Quad</value>
+          <value code="2">Hexa</value>
+          <value code="3">Octa</value>
+          <value code="4">OctaQuad</value>
+          <value code="5">Y6</value>
+          <value code="6">Heli</value>
+          <value code="7">Tri</value>
+          <value code="8">SingleCopter</value>
+          <value code="9">CoaxCopter</value>
+          <value code="10">BiCopter</value>
+          <value code="11">Heli_Dual</value>
+          <value code="12">DodecaHexa</value>
+          <value code="13">HeliQuad</value>
+          <value code="14">Deca</value>
+          <value code="15">Scripting Matrix</value>
+          <value code="16">6DoF Scripting</value>
+          <value code="17">Dynamic Scripting Matrix</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="Throttle stick behavior" name="ArduCopter:PILOT_THR_BHV" documentation="Bitmask containing various throttle stick options. TX with sprung throttle can set PILOT_THR_BHV to &quot;1&quot; so motor feedback when landed starts from mid-stick instead of bottom of stick." user="Standard">
+        <bitmask>
+          <bit code="0">Feedback from mid stick</bit>
+          <bit code="1">High throttle cancels landing</bit>
+          <bit code="2">Disarm on land detection</bit>
+        </bitmask>
+        <field name="Bitmask">0:Feedback from mid stick,1:High throttle cancels landing,2:Disarm on land detection</field>
+      </param>
+      <param humanName="Eeprom format version number" name="ArduCopter:FORMAT_VERSION" documentation="This value is incremented when changes are made to the eeprom format" user="Advanced">
+</param>
+      <param humanName="RTL Altitude" name="ArduCopter:RTL_ALT" documentation="The minimum alt above home the vehicle will climb to before returning.  If the vehicle is flying higher than this value it will return at its current altitude." user="Standard">
+        <field name="Units">cm</field>
+        <field name="UnitText">centimeters</field>
+        <field name="Range">30 300000</field>
+        <field name="Increment">1</field>
+      </param>
+    </parameters>
+  </vehicles>
+  <libraries>
+    <parameters name="ATC_">
+      <param humanName="Acceleration Max for Pitch" name="ATC_ACCEL_P_MAX" documentation="Maximum acceleration in pitch axis" user="Advanced">
+        <field name="Units">cdeg/s/s</field>
+        <field name="UnitText">centidegrees per square second</field>
+        <field name="Range">0 180000</field>
+        <field name="Increment">1000</field>
+        <values>
+          <value code="0">Disabled</value>
+          <value code="30000">VerySlow</value>
+          <value code="72000">Slow</value>
+          <value code="108000">Medium</value>
+          <value code="162000">Fast</value>
+        </values>
+      </param>
+      <param humanName="Roll axis rate controller P gain" name="ATC_RAT_RLL_P" documentation="Roll axis rate controller P gain.  Corrects in proportion to the difference between the desired roll rate vs actual roll rate" user="Standard">
+        <field name="Range">0.01 0.5</field>
+        <field name="Increment">0.005</field>
+      </param>
+      <param humanName="Telem1 protocol selection" name="SERIAL1_PROTOCOL" documentation="Control what protocol to use on the Telem1 port. Note that the Frsky options require external converter hardware. See the wiki for details." user="Standard">
+        <values>
+          <value code="-1">None</value>
+          <value code="35">ADSB</value>
+          <value code="36">AHRS</value>
+          <value code="40">AIS</value>
+          <value code="34">AirSpeed</value>
+          <value code="7">Alexmos Gimbal Serial</value>
+          <value code="13">Beacon</value>
+          <value code="41">CoDevESC</value>
+          <value code="29">Crossfire VTX</value>
+          <value code="45">DDS XRCE</value>
+          <value code="33">DJI FPV</value>
+          <value code="17">Devo Telemetry</value>
+          <value code="42">DisplayPort</value>
+          <value code="24">EFI Serial</value>
+          <value code="16">ESC Telemetry</value>
+          <value code="38">FETtecOneWire</value>
+          <value code="10">FrSky SPort Passthrough (OpenTX)</value>
+          <value code="3">Frsky D</value>
+          <value code="4">Frsky SPort</value>
+          <value code="5">GPS</value>
+          <value code="30">Generator</value>
+          <value code="8">Gimbal</value>
+          <value code="27">HottTelem</value>
+          <value code="46">IMUDATA</value>
+          <value code="44">IRC Tramp</value>
+          <value code="25">LTM</value>
+          <value code="11">Lidar360</value>
+          <value code="43">MAVLink High Latency</value>
+          <value code="1">MAVLink1</value>
+          <value code="2">MAVLink2</value>
+          <value code="32">MSP</value>
+          <value code="20">NMEA Output</value>
+          <value code="18">OpticalFlow</value>
+          <value code="48">PPP</value>
+          <value code="23">RCIN</value>
+          <value code="9">Rangefinder</value>
+          <value code="19">RobotisServo</value>
+          <value code="26">RunCam</value>
+          <value code="15">SBus servo out</value>
+          <value code="22">SLCAN</value>
+          <value code="28">Scripting</value>
+          <value code="37">SmartAudio</value>
+          <value code="39">Torqeedo</value>
+          <value code="14">Volz servo out</value>
+          <value code="31">Winch</value>
+          <value code="21">WindVane</value>
+          <value code="49">i-BUS Telemetry</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="Boot Count" name="STAT_BOOTCNT" documentation="Number of times board has been booted" user="Standard">
+        <field name="ReadOnly">True</field>
+      </param>
+      <param humanName="Accelerometer offsets of X axis" name="INS_ACCOFFS_X" documentation="Accelerometer offsets of X axis. This is setup using the acceleration calibration or level operations" user="Advanced" calibration="1">
+        <field name="Units">m/s/s</field>
+        <field name="UnitText">meters per square second</field>
+        <field name="Range">-3.5 3.5</field>
+        <field name="Calibration">1</field>
+      </param>
+    </parameters>
+  </libraries>
+</paramfile>

@@ -8,6 +8,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  workers: 1, // all tests share one mock vehicle through the bridge
   use: { channel: 'chrome', baseURL: 'http://127.0.0.1:5180' },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
