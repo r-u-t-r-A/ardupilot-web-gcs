@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { MavlinkSerializer } from '@gcs/mavlink';
+import { WebSocket } from 'ws';
 
 const PDEF = readFileSync(new URL('../packages/param-meta/test/copter-excerpt.pdef.xml', import.meta.url), 'utf8');
 
@@ -15,6 +17,15 @@ async function connect(page: Page) {
   await page.getByRole('link', { name: 'Parameters' }).click();
   await expect(page.getByText(/1000 parameters via MAVFTP/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('docs: stable 4.6.0')).toBeVisible();
+}
+
+/** Acts as a second ground station on the bridge and writes a parameter on the vehicle. */
+async function otherGcsSetsParam(name: string, value: number): Promise<number> {
+  const ws = new WebSocket('ws://127.0.0.1:8799');
+  await new Promise((r) => ws.once('open', r));
+  ws.send(new MavlinkSerializer(250, 190).encode('PARAM_SET', { target_system: 1, target_component: 1, param_id: name, param_value: value, param_type: 6 }));
+  setTimeout(() => ws.close(), 500);
+  return value;
 }
 
 const row = (page: Page, name: string) => page.locator('.scroller .row', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
@@ -44,6 +55,20 @@ test('loads, edits, writes and reboots', async ({ page }, info) => {
   const accel = row(page, 'ATC_ACCEL_P_MAX').locator('input');
   await expect(accel).toHaveAttribute('list', 'pv-ATC_ACCEL_P_MAX');
   await expect(page.locator('datalist#pv-ATC_ACCEL_P_MAX option')).not.toHaveCount(0);
+
+  // Regression: focusing a field selects its row (re-rendering the table); typed text must
+  // survive re-renders until committed, and Escape abandons the edit.
+  await page.getByPlaceholder('Search parameters').fill('DISARM_DELAY');
+  const disarm = row(page, 'DISARM_DELAY').locator('input');
+  const disarmBefore = await disarm.inputValue();
+  await disarm.fill('42');
+  // Another GCS changes a parameter meanwhile: the vehicle broadcasts it and the table re-renders.
+  const angle = await otherGcsSetsParam('ANGLE_MAX', 3000 + Math.floor(Math.random() * 1000));
+  await expect.poll(() => page.evaluate(() => document.body.dataset.lastParamChange)).toBe(`ANGLE_MAX=${angle}`);
+  await expect(disarm).toHaveValue('42');
+  await disarm.press('Escape');
+  await expect(disarm).toHaveValue(disarmBefore);
+  await expect(row(page, 'DISARM_DELAY')).not.toHaveClass(/pending/);
 
   // Invalid input is rejected and not staged
   await page.getByPlaceholder('Search parameters').fill('RTL_ALT');

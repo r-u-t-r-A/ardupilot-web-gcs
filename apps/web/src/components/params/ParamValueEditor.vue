@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import type { ParamMeta } from '@gcs/param-meta';
 import { formatParamValue, isIntegerType, storedValue, type Param } from '@gcs/vehicle';
 
-const props = defineProps<{ param: Param; meta?: ParamMeta; pending?: number }>();
+const props = defineProps<{ param: Param; meta?: ParamMeta; pending?: number; warn?: boolean }>();
 const emit = defineEmits<{
   /** New value to stage, or undefined to drop the pending edit. */
   update: [value: number | undefined];
@@ -15,6 +15,12 @@ const { t } = useI18n();
 const shown = computed(() => props.pending ?? props.param.value);
 const text = computed(() => formatParamValue(props.param.type, shown.value));
 const invalid = ref(false);
+/**
+ * Text being typed, kept apart from the displayed value: the parent re-renders whenever
+ * parameters or telemetry change, and Vue re-applies an input's `value` on every render,
+ * which would otherwise wipe what the user is typing.
+ */
+const draft = ref<string | null>(null);
 /**
  * A strict choice only for integer parameters with a value list and no range. Elsewhere the
  * documented values are suggestions (e.g. ATC_ACCEL_P_MAX: 0/9000/18000/... but any value in
@@ -43,25 +49,34 @@ function onText(ev: Event) {
   }
   invalid.value = false;
   el.title = '';
+  draft.value = null;
   stage(v);
+}
+
+function cancelEdit(ev: Event) {
+  draft.value = null;
+  invalid.value = false;
+  (ev.target as HTMLInputElement).title = '';
 }
 </script>
 
 <template>
   <span v-if="meta?.readOnly" class="readonly">{{ text }}</span>
-  <select v-else-if="isEnum" :value="shown" @change="stage(Number(($event.target as HTMLSelectElement).value))">
+  <select v-else-if="isEnum" :value="shown" :class="{ warn }" @change="stage(Number(($event.target as HTMLSelectElement).value))">
     <option v-if="!enumHasValue" :value="shown">{{ $t('params.unlisted', { v: text }) }}</option>
     <option v-for="[v, label] in meta!.values" :key="v" :value="v">{{ v }}: {{ label }}</option>
   </select>
   <span v-else class="with-button">
     <input
-      :value="text"
+      :value="draft ?? text"
       :list="listId"
-      :class="{ invalid }"
+      :class="{ invalid, warn: warn && !invalid }"
       inputmode="decimal"
       spellcheck="false"
+      @input="draft = ($event.target as HTMLInputElement).value"
       @change="onText"
       @keydown.enter="($event.target as HTMLInputElement).blur()"
+      @keydown.esc="cancelEdit"
     />
     <datalist v-if="suggestions" :id="listId">
       <option v-for="[v, label] in suggestions" :key="v" :value="v">{{ label }}</option>
@@ -89,6 +104,9 @@ input {
 .invalid {
   border-color: var(--error);
   outline-color: var(--error);
+}
+.warn {
+  border-color: var(--warn);
 }
 .readonly {
   font-family: var(--mono);

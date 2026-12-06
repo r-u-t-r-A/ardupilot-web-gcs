@@ -214,7 +214,7 @@ const connected = computed(() => link.connection === 'connected' && !!link.vehic
                 :param="p"
                 :meta="ps.meta[p.name]"
                 :pending="ps.pending.get(p.name)"
-                :class="{ warn: rangeWarning(p) }"
+                :warn="!!rangeWarning(p)"
                 @update="onUpdate(p.name, $event)"
                 @edit-bits="editBits(p.name)"
                 @focusin="selectedName = p.name"
@@ -422,12 +422,6 @@ const connected = computed(() => link.connection === 'connected' && !!link.vehic
 }
 .name.nondefault {
   text-decoration: underline dotted var(--muted);
-}
-.value :deep(.warn) input,
-.value :deep(.warn) select,
-.value .warn :deep(input),
-.value select.warn {
-  border-color: var(--warn);
 }
 .desc,
 .units,

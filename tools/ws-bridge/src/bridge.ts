@@ -5,11 +5,17 @@
  *   npm run bridge                          # UDP listen on 14550 (SITL/MAVProxy --out, telemetry over WiFi)
  *   npm run bridge -- --tcp 127.0.0.1:5760  # connect to SITL's TCP port
  *   npm run bridge -- --udp 14550 --ws 8765
+ *   npm run bridge -- --serial /dev/ttyACM0 [--baud 115200]   # Linux/macOS serial port
+ *
+ * --serial exists for automated tests against real hardware (browsers' WebSerial permission
+ * prompt cannot be scripted) and for browsers without WebSerial.
  *
  * Bytes are relayed unparsed; every WebSocket client sees the whole stream. The server binds
  * to localhost only: it gives full control of the vehicle to whoever can connect.
  */
+import { execFileSync } from 'node:child_process';
 import { createSocket, type RemoteInfo } from 'node:dgram';
+import { createReadStream, openSync, write } from 'node:fs';
 import { Socket } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 
@@ -22,6 +28,8 @@ const wsPort = Number(opt('ws') ?? 8765);
 const wsHost = opt('host') ?? '127.0.0.1';
 const tcp = opt('tcp');
 const udpPort = Number(opt('udp') ?? 14550);
+const serial = opt('serial');
+const baud = Number(opt('baud') ?? 115200);
 
 const clients = new Set<WebSocket>();
 const toClients = (data: Uint8Array) => {
@@ -29,7 +37,24 @@ const toClients = (data: Uint8Array) => {
 };
 let toVehicle: (data: Uint8Array) => void = () => undefined;
 
-if (tcp) {
+if (serial) {
+  // Raw 8N1, no echo, no flow control. USB CDC ignores the baud rate; USB-UART adapters need it.
+  const flag = process.platform === 'darwin' ? '-f' : '-F';
+  execFileSync('stty', [flag, serial, String(baud), 'raw', '-echo', '-echoe', '-echok', '-ixon', '-ixoff', '-crtscts', 'clocal', 'cread', 'cs8', '-cstopb', '-parenb']);
+  const fd = openSync(serial, 'r+');
+  createReadStream('', { fd, highWaterMark: 4096 })
+    .on('data', (d) => toClients(d as Buffer))
+    .on('error', (e) => {
+      console.log(`serial error: ${e.message}`);
+      process.exit(1);
+    })
+    .on('end', () => {
+      console.log('serial port closed');
+      process.exit(1);
+    });
+  toVehicle = (d) => write(fd, d, (e) => e && console.log(`serial write error: ${e.message}`));
+  console.log(`serial ${serial} @ ${baud}`);
+} else if (tcp) {
   const [host, port] = tcp.split(':');
   const connect = () => {
     const s = new Socket();

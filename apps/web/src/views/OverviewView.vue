@@ -30,7 +30,7 @@ const f = (n: number, d = 1) => n.toFixed(d);
         <dt>{{ $t('vehicle.type') }}</dt><dd>{{ mavTypeName(v.mavType) }}</dd>
         <dt>{{ $t('vehicle.firmware') }}</dt><dd>{{ versionString(v.version) }}</dd>
         <dt>{{ $t('vehicle.board') }}</dt>
-        <dd>{{ v.version ? `${hex4(v.version.vendorId)}:${hex4(v.version.productId)}` : '—' }}</dd>
+        <dd>{{ v.version && (v.version.vendorId || v.version.productId) ? `${hex4(v.version.vendorId)}:${hex4(v.version.productId)}` : '—' }}</dd>
         <dt>{{ $t('vehicle.sysid') }}</dt><dd>{{ v.sysid }} / {{ v.compid }}</dd>
       </dl>
     </section>

@@ -84,10 +84,21 @@ npm run typecheck
 npm run e2e         # Playwright, system Chrome: mock vehicle → bridge → app (1x and 2x DPI)
 ```
 
+Against a real autopilot (opt-in, never run in CI). The UI talks to the board through
+`ws-bridge --serial`, because WebSerial's port prompt cannot be scripted. The test never arms or
+reboots. The one parameter it writes (`DISARM_DELAY` + 1) is restored afterwards.
+
+```sh
+HW_SERIAL=/dev/ttyACM0 npx playwright test -c playwright.hw.config.ts
+```
+
+The bridge can also serve a serial port to browsers without WebSerial:
+`npm run bridge -- --serial /dev/ttyACM0 --baud 115200` (Linux/macOS).
+
 The generated CRC_EXTRA values and payload lengths were cross-checked against Mission Planner's
 `Mavlink.cs`. All 305 ardupilotmega messages match.
 
 ## Known gaps
 
 - MAVLink 2 signing: signed frames are accepted, but signatures are not verified or produced yet.
-- Tested only against the mock vehicle so far, not yet against ArduPilot SITL or real hardware.
+- Tested against the mock vehicle and one real autopilot (ArduCopter 4.7.1 over a serial radio link), not yet against SITL.

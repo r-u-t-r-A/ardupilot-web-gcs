@@ -67,6 +67,7 @@ export const useParamsStore = defineStore('params', () => {
       case 'changed':
         params.value.set(e.param.name, e.param);
         triggerRef(params);
+        if (import.meta.env.DEV) document.body.dataset.lastParamChange = `${e.param.name}=${e.param.value}`; // for e2e tests
         break;
     }
   }
