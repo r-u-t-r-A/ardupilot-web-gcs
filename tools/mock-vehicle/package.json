@@ -1,0 +1,10 @@
+{
+  "name": "@gcs/mock-vehicle",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": { ".": "./src/vehicle.ts" },
+  "scripts": { "start": "tsx src/cli.ts" },
+  "dependencies": { "@gcs/mavlink": "*" }
+}

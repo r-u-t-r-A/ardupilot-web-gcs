@@ -1,0 +1,10 @@
+{
+  "name": "@gcs/ws-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": { "start": "tsx src/bridge.ts" },
+  "dependencies": { "ws": "^8.18.0" },
+  "devDependencies": { "@types/ws": "^8.5.12" }
+}

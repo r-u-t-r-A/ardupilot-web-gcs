@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { COPTER_MODE, MAV_RESULT, MavlinkSerializer } from '@gcs/mavlink';
+import { SimVehicle, type SimVehicleOptions } from '@gcs/mock-vehicle';
+import { CommandTimeoutError, GcsLink, modeList } from '../src/index.ts';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (cond: () => boolean, ms = 3000) => {
+  const t = Date.now();
+  while (!cond()) {
+    if (Date.now() - t > ms) throw new Error('condition not met in time');
+    await sleep(10);
+  }
+};
+
+let cleanup: (() => void)[] = [];
+afterEach(() => {
+  cleanup.forEach((f) => f());
+  cleanup = [];
+});
+
+/** Wires a GcsLink to a SimVehicle through an async "wire" (like a real transport). */
+function setup(simOpts: Partial<SimVehicleOptions> = {}, wire: (b: Uint8Array) => Uint8Array | null = (b) => b) {
+  const texts: string[] = [];
+  let vehicle!: SimVehicle;
+  const link = new GcsLink({
+    send: (b) => queueMicrotask(() => vehicle.receive(b)),
+    onStatusText: (s) => texts.push(s.text),
+  });
+  vehicle = new SimVehicle({
+    send: (b) => {
+      const out = wire(b);
+      if (out) queueMicrotask(() => link.receive(out));
+    },
+    ...simOpts,
+  });
+  link.start();
+  vehicle.start();
+  cleanup.push(() => link.stop(), () => vehicle.stop());
+  return { link, vehicle, texts };
+}
+
+describe('GcsLink against the mock vehicle', () => {
+  it('detects the vehicle, requests streams and reads AUTOPILOT_VERSION', async () => {
+    const { link, vehicle } = setup();
+    await until(() => link.vehicle?.version !== undefined);
+    const v = link.vehicle!;
+    expect(link.status).toBe('connected');
+    expect(v.firmware).toBe('copter');
+    expect(v.modeName).toBe('STABILIZE');
+    expect(v.version).toMatchObject({ major: 4, minor: 6, patch: 0, type: 'official', gitHash: 'abcdef12', vendorId: 0x1209 });
+    expect(vehicle.received).toContain('HEARTBEAT');
+    expect(vehicle.received).toContain('REQUEST_DATA_STREAM');
+    await until(() => v.gps.satellites === 14 && v.battery.voltage > 12);
+    expect(v.position.lat).toBeCloseTo(-35.363, 2);
+  });
+
+  it('ignores heartbeats from other ground stations', () => {
+    const link = new GcsLink({ send: () => undefined });
+    const otherGcs = new MavlinkSerializer(250, 190);
+    link.receive(otherGcs.encode('HEARTBEAT', { type: 6, autopilot: 8 }));
+    expect(link.vehicle).toBeNull();
+  });
+
+  it('arms, disarms and changes mode', async () => {
+    const { link, vehicle } = setup();
+    await until(() => link.vehicle !== null);
+    expect(await link.arm(true)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    await until(() => link.vehicle!.armed);
+    expect(vehicle.armed).toBe(true);
+    expect(await link.setMode(COPTER_MODE.COPTER_MODE_LOITER)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    await until(() => link.vehicle!.modeName === 'LOITER');
+    expect(await link.arm(false)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    await until(() => !link.vehicle!.armed);
+  });
+
+  it('reports a refused arm as a result and surfaces the PreArm text', async () => {
+    const { link, texts } = setup({ prearmFail: true });
+    await until(() => link.vehicle !== null);
+    expect(await link.arm(true)).toBe(MAV_RESULT.MAV_RESULT_FAILED);
+    await until(() => texts.some((t) => t.startsWith('PreArm:')));
+  });
+
+  it('retries commands that get no ACK', async () => {
+    const { link, vehicle } = setup({ dropCommands: 3 }); // AUTOPILOT_VERSION request + 2 arm attempts are dropped
+    await until(() => link.vehicle !== null);
+    const result = await link.command(400, [1], { timeoutMs: 100, retries: 5 });
+    expect(result).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    expect(vehicle.armed).toBe(true);
+  });
+
+  it('times out when the vehicle never answers', async () => {
+    const { link } = setup({ dropCommands: 1000 });
+    await until(() => link.vehicle !== null);
+    await expect(link.command(400, [1], { timeoutMs: 30, retries: 2 })).rejects.toBeInstanceOf(CommandTimeoutError);
+  });
+
+  it('serializes concurrent commands with the same id', async () => {
+    const { link, vehicle } = setup();
+    await until(() => link.vehicle !== null);
+    const results = await Promise.all([link.setMode(5), link.setMode(6), link.setMode(3)]);
+    expect(results).toEqual([0, 0, 0]);
+    expect(vehicle.customMode).toBe(3);
+  });
+
+  it('reassembles chunked STATUSTEXT', async () => {
+    const { link, vehicle, texts } = setup();
+    await until(() => link.vehicle !== null);
+    const long = 'PreArm: ' + 'x'.repeat(100) + ' end';
+    vehicle.statustext(2, long);
+    await until(() => texts.includes(long));
+  });
+
+  it('survives a noisy link', async () => {
+    let n = 0;
+    const noisy = (b: Uint8Array) => {
+      n++;
+      if (n % 7 === 0) return null; // drop a frame
+      if (n % 5 === 0) {
+        const c = b.slice();
+        c[c.length - 3] ^= 0x5a; // corrupt
+        return c;
+      }
+      return b;
+    };
+    const { link } = setup({}, noisy);
+    await until(() => link.vehicle !== null);
+    expect(await link.arm(true)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    await until(() => link.parser.stats.crcErrors > 0);
+  });
+
+  it('reports link lost when heartbeats stop', async () => {
+    const link = new GcsLink({ send: () => undefined, linkLostMs: 100 });
+    link.start();
+    cleanup.push(() => link.stop());
+    link.receive(new MavlinkSerializer(1, 1).encode('HEARTBEAT', { type: 2, autopilot: 3 }));
+    expect(link.status).toBe('connected');
+    await until(() => link.status === 'lost', 2500);
+  });
+
+  it('lists modes from the dialect enums', () => {
+    expect(modeList('copter')).toContainEqual([16, 'POSHOLD']);
+    expect(modeList('plane')).toContainEqual([10, 'AUTO']);
+  });
+});

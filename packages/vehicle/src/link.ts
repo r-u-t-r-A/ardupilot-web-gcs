@@ -1,0 +1,356 @@
+import {
+  MavlinkParser, MavlinkSerializer, MAV_AUTOPILOT, MAV_CMD, MAV_DATA_STREAM, MAV_MODE_FLAG, MAV_RESULT, MAV_TYPE,
+  MESSAGE_IDS, type AnyMavMessage, type MavMessage, type MessageMap, type MessageName,
+} from '@gcs/mavlink';
+import { firmwareForType, modeName } from './modes.ts';
+import { decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
+
+export interface GcsLinkOptions {
+  /** Write raw bytes to the transport. */
+  send(bytes: Uint8Array): void;
+  /** Called (unthrottled) whenever the snapshot changed; the caller decides how often to publish. */
+  onChange?(): void;
+  onStatusText?(msg: StatusText): void;
+  /** Heartbeat timeout before the link is reported lost. */
+  linkLostMs?: number;
+  /** Telemetry rates requested from the autopilot, Hz per MAV_DATA_STREAM group. */
+  streamRates?: Partial<Record<MAV_DATA_STREAM, number>>;
+}
+
+export interface CommandOptions {
+  timeoutMs?: number;
+  retries?: number;
+  /** Called when the autopilot reports MAV_RESULT_IN_PROGRESS (progress 0-100 or 255 = unknown). */
+  onProgress?(progress: number): void;
+}
+
+export class CommandTimeoutError extends Error {
+  constructor(readonly command: number) {
+    super(`No COMMAND_ACK for ${MAV_CMD[command] ?? command}`);
+  }
+}
+
+/** Mission Planner's defaults (MainV2 / MAVLinkInterface stream rate requests). */
+const DEFAULT_RATES: Partial<Record<MAV_DATA_STREAM, number>> = {
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_RAW_SENSORS]: 2,
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTENDED_STATUS]: 2,
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_RC_CHANNELS]: 2,
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_POSITION]: 3,
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTRA1]: 10, // ATTITUDE
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTRA2]: 4, // VFR_HUD
+  [MAV_DATA_STREAM.MAV_DATA_STREAM_EXTRA3]: 2,
+};
+
+type Handler = (msg: AnyMavMessage) => void;
+
+interface Pending {
+  resolve(r: MAV_RESULT): void;
+  onAck(result: MAV_RESULT, progress: number): void;
+}
+
+const RAD = 180 / Math.PI;
+
+/**
+ * One MAVLink connection to one autopilot: parses incoming bytes, tracks vehicle state,
+ * sends the GCS heartbeat, and provides request/acknowledge helpers.
+ *
+ * Environment-agnostic (no DOM): runs in the browser's link worker and in Node tests.
+ */
+export class GcsLink {
+  readonly parser = new MavlinkParser();
+  readonly serializer = new MavlinkSerializer();
+  readonly statusTexts: StatusText[] = [];
+  vehicle: VehicleState | null = null;
+  status: LinkSnapshot['status'] = 'waiting';
+
+  private handlers = new Map<number, Set<Handler>>();
+  private active = new Map<number, Pending>();
+  private chains = new Map<number, Promise<MAV_RESULT>>();
+  private lastHeartbeat = 0;
+  private timers: ReturnType<typeof setInterval>[] = [];
+  private msgCount = 0;
+  private messagesPerSecond = 0;
+  private chunks = new Map<number, string>();
+
+  constructor(private readonly opts: GcsLinkOptions) {}
+
+  start(): void {
+    this.stop();
+    this.timers.push(setInterval(() => this.tick(), 1000));
+    this.sendHeartbeat();
+  }
+
+  stop(): void {
+    this.timers.forEach(clearInterval);
+    this.timers = [];
+    for (const p of [...this.active.values()]) p.resolve(MAV_RESULT.MAV_RESULT_FAILED);
+    this.active.clear();
+  }
+
+  snapshot(): LinkSnapshot {
+    return {
+      status: this.status,
+      messagesPerSecond: this.messagesPerSecond,
+      crcErrors: this.parser.stats.crcErrors,
+      vehicle: this.vehicle,
+    };
+  }
+
+  // ---- receive path -------------------------------------------------------------
+
+  receive(bytes: Uint8Array): void {
+    const msgs = this.parser.push(bytes);
+    if (!msgs.length) return;
+    let changed = false;
+    for (const m of msgs) {
+      this.msgCount++;
+      changed = this.apply(m) || changed;
+      const hs = this.handlers.get(m.msgid);
+      if (hs) for (const h of hs) h(m);
+    }
+    if (changed) this.opts.onChange?.();
+  }
+
+  on<K extends MessageName>(name: K, cb: (msg: MavMessage<K>) => void): () => void {
+    const id = MESSAGE_IDS[name];
+    let set = this.handlers.get(id);
+    if (!set) this.handlers.set(id, (set = new Set()));
+    set.add(cb as Handler);
+    return () => set!.delete(cb as Handler);
+  }
+
+  /** Resolves with the next matching message, or rejects after timeoutMs. */
+  waitFor<K extends MessageName>(name: K, timeoutMs: number, match: (msg: MavMessage<K>) => boolean = () => true): Promise<MavMessage<K>> {
+    return new Promise((resolve, reject) => {
+      const off = this.on(name, (m) => {
+        if (!this.fromVehicle(m) || !match(m)) return;
+        clearTimeout(timer);
+        off();
+        resolve(m);
+      });
+      const timer = setTimeout(() => {
+        off();
+        reject(new Error(`Timed out waiting for ${name}`));
+      }, timeoutMs);
+    });
+  }
+
+  private fromVehicle(m: { sysid: number; compid: number }): boolean {
+    return !!this.vehicle && m.sysid === this.vehicle.sysid && m.compid === this.vehicle.compid;
+  }
+
+  /** Updates vehicle state; returns true if the snapshot changed. */
+  private apply(m: AnyMavMessage): boolean {
+    if (m.name === 'HEARTBEAT') return this.onHeartbeat(m);
+    if (m.name === 'STATUSTEXT') {
+      if (this.vehicle && m.sysid === this.vehicle.sysid) this.onStatusText(m);
+      return false;
+    }
+    if (!this.fromVehicle(m)) return false;
+    const v = this.vehicle!;
+    switch (m.name) {
+      case 'ATTITUDE':
+        v.attitude = { roll: m.data.roll * RAD, pitch: m.data.pitch * RAD, yaw: m.data.yaw * RAD };
+        return true;
+      case 'GLOBAL_POSITION_INT':
+        v.position = {
+          lat: m.data.lat / 1e7, lon: m.data.lon / 1e7, altMsl: m.data.alt / 1000,
+          altRel: m.data.relative_alt / 1000, heading: m.data.hdg === 65535 ? v.position.heading : m.data.hdg / 100,
+        };
+        return true;
+      case 'GPS_RAW_INT':
+        v.gps = { fixType: m.data.fix_type, satellites: m.data.satellites_visible, hdop: m.data.eph === 65535 ? 99.99 : m.data.eph / 100 };
+        return true;
+      case 'VFR_HUD':
+        v.hud = { airspeed: m.data.airspeed, groundspeed: m.data.groundspeed, climb: m.data.climb, throttle: m.data.throttle };
+        return true;
+      case 'SYS_STATUS':
+        v.battery = {
+          voltage: m.data.voltage_battery === 65535 ? 0 : m.data.voltage_battery / 1000,
+          current: m.data.current_battery < 0 ? 0 : m.data.current_battery / 100,
+          remaining: m.data.battery_remaining,
+        };
+        v.sensors = {
+          present: m.data.onboard_control_sensors_present,
+          enabled: m.data.onboard_control_sensors_enabled,
+          health: m.data.onboard_control_sensors_health,
+        };
+        return true;
+      case 'AUTOPILOT_VERSION':
+        v.version = decodeVersion(m.data);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private onHeartbeat(m: MavMessage<'HEARTBEAT'>): boolean {
+    const d = m.data;
+    if (!this.vehicle) {
+      // First autopilot heartbeat wins; ignore other GCSes, gimbals, companions, etc.
+      if (d.autopilot === MAV_AUTOPILOT.MAV_AUTOPILOT_INVALID || d.type === MAV_TYPE.MAV_TYPE_GCS) return false;
+      this.vehicle = newVehicle(m.sysid, m.compid);
+      this.onVehicleFound();
+    } else if (!this.fromVehicle(m)) {
+      return false;
+    }
+    const v = this.vehicle;
+    v.mavType = d.type;
+    v.autopilot = d.autopilot;
+    v.firmware = firmwareForType(d.type);
+    v.armed = (d.base_mode & MAV_MODE_FLAG.MAV_MODE_FLAG_SAFETY_ARMED) !== 0;
+    v.customMode = d.custom_mode;
+    v.modeName = modeName(v.firmware, d.custom_mode);
+    v.systemStatus = d.system_status;
+    this.lastHeartbeat = Date.now();
+    this.status = 'connected';
+    return true;
+  }
+
+  private onVehicleFound(): void {
+    this.requestStreams();
+    // Fire and forget: older firmware may not answer, the UI just shows no version.
+    void this.requestMessage('AUTOPILOT_VERSION').catch(() => undefined);
+  }
+
+  /** ArduPilot splits long STATUSTEXTs into 50-char chunks sharing a non-zero id. */
+  private onStatusText(m: MavMessage<'STATUSTEXT'>): void {
+    const { id, text, severity } = m.data;
+    let full = text;
+    if (id !== 0) {
+      full = (this.chunks.get(id) ?? '') + text;
+      if (text.length === 50) {
+        this.chunks.set(id, full);
+        return;
+      }
+      this.chunks.delete(id);
+    }
+    const st: StatusText = { time: Date.now(), severity, text: full };
+    this.statusTexts.push(st);
+    if (this.statusTexts.length > 500) this.statusTexts.shift();
+    this.opts.onStatusText?.(st);
+  }
+
+  private tick(): void {
+    this.messagesPerSecond = this.msgCount;
+    this.msgCount = 0;
+    if (this.status === 'connected' && Date.now() - this.lastHeartbeat > (this.opts.linkLostMs ?? 3000)) {
+      this.status = 'lost';
+    }
+    this.sendHeartbeat();
+    this.opts.onChange?.();
+  }
+
+  // ---- send path ----------------------------------------------------------------
+
+  send<K extends MessageName>(name: K, data: Partial<MessageMap[K]>): void {
+    this.opts.send(this.serializer.encode(name, data));
+  }
+
+  private target() {
+    return { target_system: this.vehicle?.sysid ?? 1, target_component: this.vehicle?.compid ?? 1 };
+  }
+
+  private sendHeartbeat(): void {
+    this.send('HEARTBEAT', {
+      type: MAV_TYPE.MAV_TYPE_GCS, autopilot: MAV_AUTOPILOT.MAV_AUTOPILOT_INVALID,
+      base_mode: 0, custom_mode: 0, system_status: 0,
+    });
+  }
+
+  requestStreams(rates = this.opts.streamRates ?? DEFAULT_RATES): void {
+    for (const [stream, hz] of Object.entries(rates)) {
+      this.send('REQUEST_DATA_STREAM', { ...this.target(), req_stream_id: Number(stream), req_message_rate: hz, start_stop: 1 });
+    }
+  }
+
+  /**
+   * COMMAND_LONG with retries. Resolves with the MAV_RESULT (DENIED/FAILED are results,
+   * not exceptions); rejects with CommandTimeoutError if no ACK ever arrives.
+   * Commands with the same id run one after another, because COMMAND_ACK only carries the id.
+   */
+  command(command: MAV_CMD, params: number[] = [], opts: CommandOptions = {}): Promise<MAV_RESULT> {
+    const prev = this.chains.get(command) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(() => this.commandNow(command, params, opts));
+    this.chains.set(command, run);
+    void run.finally(() => {
+      if (this.chains.get(command) === run) this.chains.delete(command);
+    }).catch(() => undefined);
+    return run;
+  }
+
+  private commandNow(command: MAV_CMD, params: number[], opts: CommandOptions): Promise<MAV_RESULT> {
+    const timeoutMs = opts.timeoutMs ?? 1500;
+    const retries = opts.retries ?? 3;
+    this.ensureAckHandler();
+    return new Promise<MAV_RESULT>((resolve, reject) => {
+      let attempt = 0;
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (settle: () => void) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (this.active.get(command) === entry) this.active.delete(command);
+        settle();
+      };
+      const entry: Pending = {
+        resolve: (r) => finish(() => resolve(r)),
+        onAck: (result, progress) => {
+          if (result === MAV_RESULT.MAV_RESULT_IN_PROGRESS) {
+            opts.onProgress?.(progress);
+            clearTimeout(timer);
+            timer = setTimeout(sendOnce, Math.max(timeoutMs, 5000)); // long-running: wait, don't resend early
+            return;
+          }
+          finish(() => resolve(result));
+        },
+      };
+      const sendOnce = () => {
+        if (done) return;
+        if (attempt > retries) {
+          finish(() => reject(new CommandTimeoutError(command)));
+          return;
+        }
+        const p = [...params, 0, 0, 0, 0, 0, 0, 0];
+        const confirmation = attempt++;
+        // Arm the retry timer before sending: the ACK may arrive synchronously (loopback).
+        timer = setTimeout(sendOnce, timeoutMs);
+        this.send('COMMAND_LONG', {
+          ...this.target(), command, confirmation,
+          param1: p[0], param2: p[1], param3: p[2], param4: p[3], param5: p[4], param6: p[5], param7: p[6],
+        });
+      };
+      this.active.set(command, entry);
+      sendOnce();
+    });
+  }
+
+  private ackOff?: () => void;
+  private ensureAckHandler(): void {
+    this.ackOff ??= this.on('COMMAND_ACK', (m) => {
+      if (!this.fromVehicle(m)) return;
+      this.active.get(m.data.command)?.onAck(m.data.result, m.data.progress);
+    });
+  }
+
+  /** MAV_CMD_REQUEST_MESSAGE, resolving with the requested message itself. */
+  async requestMessage<K extends MessageName>(name: K, timeoutMs = 2000): Promise<MavMessage<K>> {
+    const reply = this.waitFor(name, timeoutMs);
+    const result = await this.command(MAV_CMD.MAV_CMD_REQUEST_MESSAGE, [MESSAGE_IDS[name]]);
+    if (result !== MAV_RESULT.MAV_RESULT_ACCEPTED) {
+      reply.catch(() => undefined);
+      throw new Error(`Request for ${name} refused: ${MAV_RESULT[result]}`);
+    }
+    return reply;
+  }
+
+  /** Arm or disarm. force=true bypasses pre-arm checks (magic value 21196, as in Mission Planner). */
+  arm(arm: boolean, force = false): Promise<MAV_RESULT> {
+    return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0]);
+  }
+
+  setMode(customMode: number): Promise<MAV_RESULT> {
+    return this.command(MAV_CMD.MAV_CMD_DO_SET_MODE, [MAV_MODE_FLAG.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, customMode]);
+  }
+}

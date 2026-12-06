@@ -1,0 +1,70 @@
+{
+  "app": { "title": "ArduPilot Web GCS" },
+  "nav": {
+    "overview": "Overview",
+    "setup": "Setup",
+    "parameters": "Parameters",
+    "flightData": "Flight Data",
+    "firmware": "Firmware",
+    "comingSoon": "Not built yet"
+  },
+  "connect": {
+    "port": "Connection",
+    "addPort": "Add USB / serial port…",
+    "websocket": "WebSocket (SITL, network)",
+    "baud": "Baud",
+    "url": "URL",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "connecting": "Connecting…",
+    "autoConnect": "Auto-connect"
+  },
+  "browser": {
+    "noSerial": "This browser can't access USB/serial devices (WebSerial is only available in Chrome, Edge and Opera). You can still connect over WebSocket, or use the desktop app."
+  },
+  "welcome": {
+    "title": "Connect a flight controller",
+    "usb": "Plug the autopilot in over USB, choose \"{addPort}\" and press Connect.",
+    "sitl": "For SITL or network links run the bridge ({cmd}) and connect over WebSocket.",
+    "linux": "Linux: your user needs to be in the dialout group (or uucp on Arch) to open serial ports."
+  },
+  "link": {
+    "waiting": "Connected, waiting for a heartbeat…",
+    "waitingHint": "If nothing appears, check the baud rate, or that this port carries MAVLink.",
+    "waiting_status": "Waiting",
+    "connected": "Connected",
+    "lost": "Link lost",
+    "disconnected": "Disconnected",
+    "msgsPerSec": "{n} msg/s",
+    "crcErrors": "{n} CRC errors"
+  },
+  "vehicle": {
+    "title": "Vehicle",
+    "type": "Type",
+    "firmware": "Firmware",
+    "board": "Board",
+    "sysid": "System ID",
+    "state": "State",
+    "mode": "Mode",
+    "armed": "Armed",
+    "disarmed": "Disarmed",
+    "status": "Status",
+    "attitude": "Attitude",
+    "roll": "Roll",
+    "pitch": "Pitch",
+    "yaw": "Yaw",
+    "gps": "GPS",
+    "fix": "Fix",
+    "sats": "Satellites",
+    "hdop": "HDOP",
+    "position": "Position",
+    "battery": "Battery",
+    "voltage": "Voltage",
+    "current": "Current",
+    "remaining": "Remaining",
+    "sensors": "Sensors",
+    "allHealthy": "All enabled sensors healthy",
+    "unhealthy": "Unhealthy"
+  },
+  "messages": { "title": "Messages", "empty": "No messages yet" }
+}

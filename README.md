@@ -1,0 +1,84 @@
+# ArduPilot Web GCS
+
+A browser-based ground control station for ArduPilot, in the style of Betaflight Configurator.
+It connects to the flight controller directly from the browser over **WebSerial**, and later
+**WebUSB** for DFU flashing. It is built as an installable PWA and, later, as a Tauri desktop app.
+
+It started as a rewrite of [Mission Planner](https://github.com/ArduPilot/MissionPlanner). The
+C# sources remain the reference for protocol behaviour. Licence: GPLv3.
+
+## Status
+
+Phases 0–1 are done:
+
+- MAVLink v1/v2 codec, generated from the ArduPilot dialect XMLs
+- Transports: WebSerial and WebSocket
+- The MAVLink link runs in a Web Worker
+- Vehicle detection, telemetry, command queue with retries, STATUSTEXT
+- Overview screen
+
+Next: parameters (phase 2), flight data (3), setup screens (4), firmware flashing (5), Tauri (6).
+
+## Quick start
+
+```sh
+npm install
+npm run dev            # http://localhost:5173 — open in Chrome or Edge
+```
+
+**USB:** plug in the autopilot, choose *Add USB / serial port…*, then *Connect*.
+
+**SITL / network links** go through a small WebSocket bridge, because browsers cannot open
+UDP/TCP sockets:
+
+```sh
+npm run bridge                              # UDP :14550 (SITL / MAVProxy --out, WiFi telemetry)
+npm run bridge -- --tcp 127.0.0.1:5760      # SITL's TCP port
+```
+
+Then connect to `ws://127.0.0.1:8765`.
+
+**No hardware?** Run a fake ArduCopter and connect through the bridge:
+
+```sh
+npm run mock -- 5760
+npm run bridge -- --tcp 127.0.0.1:5760
+```
+
+### Linux
+
+WebSerial needs permission to open the port. Add yourself to `dialout` (`uucp` on Arch), then
+log out and back in.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `packages/mavlink` | XML → TS generator (`npm run gen`), streaming parser, serializer, CRC |
+| `packages/transport` | `Transport` interface (like MP's `ICommsSerial`): WebSerial, WebSocket |
+| `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands. No DOM; runs in the worker and in Node tests |
+| `apps/web` | Vue 3 + Pinia + vue-i18n + PWA |
+| `tools/ws-bridge` | UDP/TCP ↔ WebSocket relay |
+| `tools/mock-vehicle` | Fake ArduCopter, used by tests and for UI work |
+
+### Why it stays responsive
+
+MAVLink parsing and vehicle logic run in a Web Worker. The UI gets at most one state snapshot
+per frame (16 ms), held in a `shallowRef`, so high telemetry rates never reach Vue's reactivity
+system. All sizes are in `rem`, so OS scaling and browser zoom scale the whole UI.
+
+## Checks
+
+```sh
+npm test            # Vitest: codec + link against the mock vehicle
+npm run typecheck
+npm run e2e         # Playwright, system Chrome: mock vehicle → bridge → app (1x and 2x DPI)
+```
+
+The generated CRC_EXTRA values and payload lengths were cross-checked against Mission Planner's
+`Mavlink.cs`. All 305 ardupilotmega messages match.
+
+## Known gaps
+
+- MAVLink 2 signing: signed frames are accepted, but signatures are not verified or produced yet.
+- Tested only against the mock vehicle so far, not yet against ArduPilot SITL or real hardware.
