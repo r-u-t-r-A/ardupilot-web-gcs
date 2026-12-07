@@ -142,8 +142,7 @@ Key design rules. Most were learned from bugs; keep them:
 - Before pushing, run `npm test`, `npm run typecheck`, `npm run e2e` and `npm run build`
   locally. CI (`.github/workflows/ci.yml`) runs the same steps.
 - **`main` is deployed:** every push to `main` is built by Cloudflare Pages (`npm run build`,
-  output `apps/web/dist`). CI must pass on `main`, so watch the run after pushing and fix
-  failures straight away.
+  output `apps/web/dist`).
   - The GitHub runner is slower than a desktop, so code that waits on timers can fail there
     even when it passes locally.
   - To reproduce that, run the suite on a fresh copy after `npm ci`, pinned to two cores
