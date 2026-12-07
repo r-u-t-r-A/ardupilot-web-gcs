@@ -4,6 +4,7 @@ import {
 } from '@gcs/mavlink';
 import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
 import { copterParams, type MockParam } from './params.ts';
+import { demoCanBus, type SimCanBus } from './canbus.ts';
 
 /** Canberra Model Aircraft Club, ArduPilot SITL's default location. */
 const HOME: [number, number] = [-35.363261, 149.16523];
@@ -27,6 +28,8 @@ export interface SimVehicleOptions {
   magCalMsPerPct?: number;
   /** PREFLIGHT_REBOOT_SHUTDOWN: param1 = 1 reboot, 3 reboot into the bootloader. */
   onReboot?(toBootloader: boolean): void;
+  /** The DroneCAN bus on CAN1 (default: a GPS and an airspeed sensor). */
+  canBus?: SimCanBus;
 }
 
 const ACCEL_PROMPTS: Record<number, string> = {
@@ -52,6 +55,10 @@ export class SimVehicle {
   readonly params: MockParam[] = copterParams();
   private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
   private ftpFile?: Uint8Array;
+  readonly canBus: SimCanBus;
+  /** CAN bus being forwarded to the GCS (MAV_CMD_CAN_FORWARD), 0 = none; stops 5 s after the last request. */
+  canForwardBus = 0;
+  private canForwardUntil = 0;
   /** Position the accel calibration is waiting for (undefined = not calibrating). */
   accelCalPos?: number;
   private magCal?: { pct: number[]; timer: ReturnType<typeof setInterval> };
@@ -66,9 +73,17 @@ export class SimVehicle {
   constructor(private readonly opts: SimVehicleOptions) {
     this.serializer = new MavlinkSerializer(opts.sysid ?? 1, 1);
     this.dropCommands = opts.dropCommands ?? 0;
+    this.canBus = opts.canBus ?? demoCanBus();
+    this.canBus.tap = (f) => {
+      if (this.canForwardBus !== 1 || Date.now() > this.canForwardUntil) return;
+      const data = new Uint8Array(8);
+      data.set(f.data);
+      this.send('CAN_FRAME', { target_system: 255, target_component: 190, bus: 0, len: f.data.length, id: (f.id | 0x80000000) >>> 0, data });
+    };
   }
 
   start(): void {
+    this.canBus.start();
     this.timers.push(setInterval(() => this.heartbeat(), 1000));
     this.timers.push(setInterval(() => this.streaming && this.fast(), 100));
     this.timers.push(setInterval(() => this.streaming && this.slow(), 500));
@@ -90,6 +105,7 @@ export class SimVehicle {
   stop(): void {
     this.timers.forEach(clearInterval);
     this.timers = [];
+    this.canBus.stop();
     if (this.magCal) clearInterval(this.magCal.timer);
   }
 
@@ -140,6 +156,10 @@ export class SimVehicle {
       }
       if (m.name === 'PARAM_SET') this.onParamSet(m.data);
       if (m.name === 'FILE_TRANSFER_PROTOCOL') this.onFtp(decodeFtp(m.data.payload));
+      if (m.name === 'CAN_FRAME' && m.data.bus === 0 && this.canForwardBus === 1 && m.data.id & 0x80000000) {
+        // Frames from the GCS go out on the bus (the autopilot transmits them)
+        this.canBus.transmit(null, { id: (m.data.id & 0x1fffffff) >>> 0, data: m.data.data.slice(0, m.data.len) });
+      }
     }
   }
 
@@ -229,6 +249,11 @@ export class SimVehicle {
         this.stop();
         setTimeout(() => this.opts.onReboot?.(c.param1 === 3), 50);
         return;
+      case MAV_CMD.MAV_CMD_CAN_FORWARD:
+        if (c.param1 > 2) return this.ack(c.command, MAV_RESULT.MAV_RESULT_FAILED);
+        this.canForwardBus = c.param1;
+        this.canForwardUntil = Date.now() + 5000;
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
       case MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.reportPrearm();

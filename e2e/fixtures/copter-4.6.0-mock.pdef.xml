@@ -774,6 +774,43 @@
         <field name="Units">ms</field>
         <field name="UnitText">milliseconds</field>
       </param>
+      <param humanName="Enable use of specific protocol over virtual driver" name="CAN_D1_PROTOCOL" documentation="Enabling this option starts selected protocol that will use this virtual driver" user="Advanced">
+        <values>
+          <value code="0">Disabled</value>
+          <value code="11">Benewake</value>
+          <value code="1">DroneCAN</value>
+          <value code="6">EFI_NWPMU</value>
+          <value code="8">KDECAN</value>
+          <value code="4">PiccoloCAN</value>
+          <value code="14">RadarCAN (NanoRadar/Hexsoon)</value>
+          <value code="10">Scripting</value>
+          <value code="12">Scripting2</value>
+          <value code="13">TOFSenseP</value>
+          <value code="7">USD1</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="Own node ID" name="CAN_D1_UC_NODE" documentation="DroneCAN node ID used by the driver itself on this network" user="Advanced">
+        <field name="Range">1 125</field>
+      </param>
+      <param humanName="Index of virtual driver to be used with physical CAN interface" name="CAN_P1_DRIVER" documentation="Enabling this option enables use of CAN buses." user="Standard">
+        <values>
+          <value code="0">Disabled</value>
+          <value code="1">First driver</value>
+          <value code="2">Second driver</value>
+          <value code="3">Third driver</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="Index of virtual driver to be used with physical CAN interface" name="CAN_P2_DRIVER" documentation="Enabling this option enables use of CAN buses." user="Standard">
+        <values>
+          <value code="0">Disabled</value>
+          <value code="1">First driver</value>
+          <value code="2">Second driver</value>
+          <value code="3">Third driver</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
       <param humanName="Compass offsets in milligauss on the X axis" name="COMPASS_OFS_X" documentation="Offset to be added to the compass x-axis values to compensate for metal in the frame" user="Advanced" calibration="1">
         <field name="Range">-400 400</field>
         <field name="Units">mGauss</field>

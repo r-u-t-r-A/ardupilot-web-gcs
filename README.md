@@ -60,6 +60,15 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
     download-then-open in the browser; the Tauri app will fetch directly), STM32 DFU over WebUSB
     for boards without a bootloader, and external-flash images.
 
+- **DroneCAN tool:** reaches the devices on the autopilot's CAN bus through MAVLink CAN
+  forwarding (ArduPilot 4.1+).
+  - Device list with health, mode, uptime, and software and hardware versions.
+  - Parameter editor with write, save to the device and restart.
+  - Firmware update: the GCS serves the image over `uavcan.protocol.file.Read`, and AP_Periph
+    download links come from the catalogue.
+  - The DroneCAN codec is checked against golden vectors from pydronecan
+    (`packages/dronecan/scripts/golden.py`).
+
 Next: DFU, then the Tauri desktop app (phase 6).
 
 ## Quick start
@@ -102,6 +111,7 @@ log out and back in.
 | `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands, parameters, MAVFTP client, `.param` files. No DOM; runs in the worker and in Node tests |
 | `packages/param-meta` | `apm.pdef.xml` parser and documentation URLs |
 | `packages/flasher` | .apj parser, bootloader protocol (port of Mission Planner's Uploader.cs), firmware catalogue |
+| `packages/dronecan` | DroneCAN (UAVCAN v0) bit serialization, transfers, the types the GCS needs, node and GCS logic |
 | `apps/web` | Vue 3 + Pinia + vue-i18n + PWA |
 | `tools/ws-bridge` | UDP/TCP ↔ WebSocket relay |
 | `tools/mock-vehicle` | Fake ArduCopter (about 1000 params, MAVFTP, calibrations, motor test, packet loss options) that can reboot into a simulated ArduPilot bootloader, used by tests and for UI work |

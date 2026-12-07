@@ -1,4 +1,14 @@
 import type { CalState, LinkSnapshot, Param, ParamEvent, StatusText } from '@gcs/vehicle';
+import type { BusNode, CanLog, CanParam, GetSetResponse, ParamValue, UpdateProgress } from '@gcs/dronecan';
+
+export interface CanSnapshot {
+  /** Bus being forwarded (1, 2), 0 = not running. */
+  bus: number;
+  frames: number;
+  nodes: BusNode[];
+  logs: CanLog[];
+  crcErrors: number;
+}
 
 /** Calls the UI can make into the link worker. */
 export interface LinkApi {
@@ -23,6 +33,15 @@ export interface LinkApi {
   /** Re-read named parameters from the vehicle (replies arrive as 'changed' events). */
   readParams(names: string[]): void;
   rebootToBootloader(): void;
+  // DroneCAN through the autopilot
+  canStart(bus: number): number;
+  canStop(): void;
+  canRefreshInfo(node: number): void;
+  canFetchParams(node: number): CanParam[];
+  canSetParam(node: number, name: string, value: ParamValue): GetSetResponse;
+  canSave(node: number): boolean;
+  canRestart(node: number): boolean;
+  canUpdate(node: number, image: Uint8Array): void;
 }
 export type LinkMethod = keyof LinkApi;
 
@@ -38,5 +57,7 @@ export type FromWorker =
   | { t: 'text'; text: StatusText }
   | { t: 'params'; e: ParamEvent }
   | { t: 'cal'; s: CalState }
+  | { t: 'can'; snap: CanSnapshot }
+  | { t: 'canUpdate'; p: UpdateProgress }
   | { t: 'ret'; id: number; ok: true; value: unknown }
   | { t: 'ret'; id: number; ok: false; error: string };

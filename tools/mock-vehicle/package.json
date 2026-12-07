@@ -13,6 +13,7 @@
   "dependencies": {
     "@gcs/mavlink": "*",
     "@gcs/vehicle": "*",
-    "@gcs/flasher": "*"
+    "@gcs/flasher": "*",
+    "@gcs/dronecan": "*"
   }
 }

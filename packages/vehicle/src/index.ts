@@ -8,3 +8,4 @@ export * from './paramfile.ts';
 export * from './cal.ts';
 export * from './devid.ts';
 export * from './sensors.ts';
+export * from './can.ts';

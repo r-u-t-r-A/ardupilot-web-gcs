@@ -9,6 +9,7 @@ export const router = createRouter({
     { path: '/parameters', name: 'parameters', component: () => import('./views/ParametersView.vue') },
     { path: '/flight', name: 'flight', component: () => import('./views/FlightDataView.vue') },
     { path: '/firmware', name: 'firmware', component: () => import('./views/FirmwareView.vue') },
+    { path: '/dronecan', name: 'dronecan', component: () => import('./views/DroneCanView.vue') },
     {
       path: '/setup',
       component: () => import('./views/SetupView.vue'),
