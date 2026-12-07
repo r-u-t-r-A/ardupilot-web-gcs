@@ -27,7 +27,7 @@ describe('apm.pdef.xml', () => {
   });
 
   it('picks versioned docs for official releases, latest otherwise', () => {
-    const v = { major: 4, minor: 6, patch: 0, type: 'official', gitHash: '', boardVersion: 0, vendorId: 0, productId: 0, capabilities: 0n } as const;
+    const v = { major: 4, minor: 6, patch: 0, type: 'official', gitHash: '', boardVersion: 0, boardId: 0, vendorId: 0, productId: 0, capabilities: 0n } as const;
     expect(metaSources('copter', v).map((s) => s.url)).toEqual([
       'https://autotest.ardupilot.org/Parameters/versioned/Copter/stable-4.6.0/apm.pdef.xml',
       'https://autotest.ardupilot.org/Parameters/ArduCopter/apm.pdef.xml.gz',

@@ -13,6 +13,8 @@ export interface VehicleState {
   modeName: string;
   systemStatus: number;
   version?: FirmwareVersion;
+  /** Board/build name from the boot banner (e.g. "Here4FC"); exact even when board ids are shared. */
+  boardName?: string;
   attitude: { roll: number; pitch: number; yaw: number }; // degrees
   position: { lat: number; lon: number; altMsl: number; altRel: number; heading: number };
   gps: { fixType: number; satellites: number; hdop: number };
@@ -39,6 +41,8 @@ export interface FirmwareVersion {
   type: 'dev' | 'alpha' | 'beta' | 'rc' | 'official';
   gitHash: string;
   boardVersion: number;
+  /** Bootloader board id (upper 16 bits of board_version), e.g. 1043 = Here4FC. */
+  boardId: number;
   vendorId: number;
   productId: number;
   capabilities: bigint;
@@ -66,6 +70,14 @@ export interface StatusText {
  */
 export const hasBatteryMonitor = (v: VehicleState) =>
   (v.sensors.present & v.sensors.enabled & MAV_SYS_STATUS_SENSOR.MAV_SYS_STATUS_SENSOR_BATTERY) !== 0;
+
+/**
+ * ArduPilot's banner line naming the board and its serial number, e.g.
+ * "Here4FC 00330039 31335108 34343730" (the line Mission Planner keeps as SerialString).
+ */
+export function boardNameFromBanner(text: string): string | undefined {
+  return text.match(/^(\S+) [0-9A-F]{8} [0-9A-F]{8} [0-9A-F]{8}$/)?.[1];
+}
 
 export function newVehicle(sysid: number, compid: number): VehicleState {
   return {
@@ -97,6 +109,7 @@ export function decodeVersion(v: {
     type: VERSION_TYPES[sw & 0xff] ?? 'dev',
     gitHash: String.fromCharCode(...hashBytes),
     boardVersion: v.board_version,
+    boardId: v.board_version >>> 16,
     vendorId: v.vendor_id,
     productId: v.product_id,
     capabilities: v.capabilities,

@@ -115,3 +115,19 @@ describe('DroneCAN through the autopilot (MAVLink CAN_FORWARD)', () => {
     expect(await fwd.start(3)).not.toBe(0); // no CAN3
   });
 });
+
+describe('nodes that do not answer GetNodeInfo', () => {
+  it('are marked as not answering instead of loading forever', async () => {
+    const bus = demoCanBus();
+    // Node 10 (the "autopilot") keeps broadcasting NodeStatus but ignores requests
+    bus.peripherals[0].node.onRequest({ id: 1 } as never, () => undefined);
+    const gcs = new DroneCanGcs({ send: (f) => bus.transmit(null, f) });
+    bus.tap = (f) => queueMicrotask(() => gcs.receiveFrame(f));
+    bus.start();
+    gcs.start();
+    cleanup.push(() => bus.stop(), () => gcs.stop());
+    await until(() => gcs.nodes.get(10)?.infoFailed === true, 6000);
+    expect(gcs.nodes.get(10)!.info).toBeUndefined();
+    expect(gcs.nodes.get(124)!.infoFailed).toBeFalsy();
+  });
+});

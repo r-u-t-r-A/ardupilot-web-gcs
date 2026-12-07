@@ -4,7 +4,11 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./catalog.json": "./catalog.json" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog.json": "./catalog.json",
+    "./boards.json": "./boards.json"
+  },
   "scripts": {
     "catalog": "tsx scripts/catalog.ts"
   }

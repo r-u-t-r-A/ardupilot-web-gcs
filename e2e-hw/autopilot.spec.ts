@@ -153,3 +153,43 @@ test('real autopilot: setup pages (read-only: no calibration, no writes, no moto
   // Read-only guarantee: nothing staged or written
   await expect(page.locator('.pending-bar')).toHaveCount(0);
 });
+
+test('real autopilot: board name, firmware detection, DroneCAN, tuning calculator (read-only)', async ({ page }) => {
+  const log = (s: string) => console.log(s);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  const vehicleCard = page.locator('section.card', { hasText: 'Vehicle' }).first();
+  await expect(vehicleCard).toContainText(/Board\s*\S+ \(id \d+\)/, { timeout: 20_000 });
+  log(`overview: ${(await vehicleCard.innerText()).replace(/\n+/g, ' | ')}`);
+
+  await page.getByRole('link', { name: 'Firmware' }).click();
+  await expect(page.locator('.detected')).toContainText('Connected board', { timeout: 15_000 });
+  await expect(page.locator('.download a')).toBeVisible({ timeout: 15_000 });
+  log(`firmware: ${await page.locator('.detected').innerText()}`);
+  log(`firmware: board field = ${await page.getByLabel('Board').inputValue()}, download = ${await page.locator('.download a').getAttribute('href')}`);
+
+  await page.getByRole('link', { name: 'DroneCAN' }).click();
+  await page.getByRole('button', { name: 'Connect to CAN bus' }).click();
+  await page.waitForTimeout(6000);
+  log(`dronecan: ${(await page.locator('.controls').innerText()).replace(/\n+/g, ' ')}`);
+  const err = await page.locator('.dronecan .err').allInnerTexts();
+  if (err.length) log(`dronecan error: ${err.join(' ')}`);
+  if (await page.locator('.setup-problem').count()) log(`dronecan setup: ${(await page.locator('.setup-problem').innerText()).split('\n')[0]}`);
+  for (const r of await page.locator('.nodes tbody tr').all()) log(`dronecan node: ${(await r.innerText()).replace(/\s*\n\s*|\t/g, ' | ')}`);
+  if (await page.getByRole('button', { name: 'Disconnect' }).count()) await page.locator('.controls').getByRole('button', { name: 'Disconnect' }).click();
+
+  // Wait for the parameters (over the slow link) before using the calculator
+  await page.getByRole('link', { name: 'Tuning' }).click();
+  await expect(page.getByRole('button', { name: 'Calculate' })).toBeVisible({ timeout: 150_000 });
+  await page.getByRole('button', { name: 'Calculate' }).click();
+  // Names differ between firmware versions (4.7: ATC_ACC_*_MAX): log whatever the calculator chose
+  for (const r of await page.locator('table tbody tr').all()) {
+    const cells = await r.locator('td').allInnerTexts();
+    log(`tuning 9"/4S: ${cells[1].padEnd(18)} vehicle ${cells[2].padEnd(22)} -> ${cells[3]}`);
+  }
+  await page.screenshot({ path: 'e2e/screenshots/hw-tuning.png', fullPage: true });
+  // Read-only: nothing written
+  await expect(page.locator('.result')).toHaveCount(0);
+});

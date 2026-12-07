@@ -33,7 +33,7 @@ watch(() => (link.connection === 'connected' && v.value?.version ? v.value.versi
 }, { immediate: true });
 const detectedPlatforms = computed(() => (catalog.value && detectedId.value ? platformsForBoardId(catalog.value, detectedId.value) : []));
 /** The boot banner names the exact build ("Here4FC 00330039 ..."), which disambiguates shared board ids. */
-const bannerPlatform = computed(() => link.texts.map((t) => t.text.split(' ')[0]).find((w) => detectedPlatforms.value.includes(w)));
+const bannerPlatform = computed(() => (v.value?.boardName && detectedPlatforms.value.includes(v.value.boardName) ? v.value.boardName : undefined));
 
 const platform = ref('');
 const vehicle = ref('');

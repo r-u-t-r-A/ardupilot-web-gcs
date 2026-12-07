@@ -249,6 +249,11 @@ export class SimVehicle {
         this.stop();
         setTimeout(() => this.opts.onReboot?.(c.param1 === 3), 50);
         return;
+      case MAV_CMD.MAV_CMD_DO_SEND_BANNER:
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.lastBanner = 0;
+        this.banner();
+        return;
       case MAV_CMD.MAV_CMD_CAN_FORWARD:
         if (c.param1 > 2) return this.ack(c.command, MAV_RESULT.MAV_RESULT_FAILED);
         this.canForwardBus = c.param1;

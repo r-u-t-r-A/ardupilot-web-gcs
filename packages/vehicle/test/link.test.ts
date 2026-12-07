@@ -47,7 +47,9 @@ describe('GcsLink against the mock vehicle', () => {
     expect(link.status).toBe('connected');
     expect(v.firmware).toBe('copter');
     expect(v.modeName).toBe('STABILIZE');
-    expect(v.version).toMatchObject({ major: 4, minor: 6, patch: 0, type: 'official', gitHash: 'abcdef12', vendorId: 0x1209 });
+    expect(v.version).toMatchObject({ major: 4, minor: 6, patch: 0, type: 'official', gitHash: 'abcdef12', vendorId: 0x1209, boardId: 1043 });
+    expect(vehicle.received).toContain('COMMAND_LONG'); // incl. MAV_CMD_DO_SEND_BANNER
+    await until(() => link.vehicle?.boardName === 'Here4FC'); // from the banner it sends back
     expect(vehicle.received).toContain('HEARTBEAT');
     expect(vehicle.received).toContain('REQUEST_DATA_STREAM');
     await until(() => v.gps.satellites === 14 && v.battery.voltage > 12);
@@ -169,6 +171,16 @@ describe('GcsLink against the mock vehicle', () => {
   it('lists modes from the dialect enums', () => {
     expect(modeList('copter')).toContainEqual([16, 'POSHOLD']);
     expect(modeList('plane')).toContainEqual([10, 'AUTO']);
+  });
+});
+
+describe('board name from the banner', async () => {
+  const { boardNameFromBanner } = await import('../src/index.ts');
+  it('takes the board from the serial-number line, as a real ArduCopter 4.7.1 sends it', () => {
+    expect(boardNameFromBanner('Here4FC 00330039 31335108 34343730')).toBe('Here4FC');
+    expect(boardNameFromBanner('CubeOrangePlus 003A0024 3133510F 37373539')).toBe('CubeOrangePlus');
+    expect(boardNameFromBanner('ArduCopter V4.7.1 (4776a3fb)')).toBeUndefined();
+    expect(boardNameFromBanner('IMU0: fast sampling 2.0kHz/2.0kHz')).toBeUndefined();
   });
 });
 

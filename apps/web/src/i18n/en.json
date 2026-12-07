@@ -471,7 +471,8 @@
       "done": "Update complete.",
       "failed": "Update failed."
     },
-    "log": "Device messages"
+    "log": "Device messages",
+    "noInfo": "(no reply to GetNodeInfo: possibly the autopilot itself)"
   },
   "tune": {
     "unsupported": "These tuning screens are for multicopters and QuadPlanes. For this vehicle, tune in Parameters.",

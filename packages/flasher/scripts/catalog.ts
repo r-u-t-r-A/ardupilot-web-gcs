@@ -85,5 +85,9 @@ for (const p of Object.values(platforms)) {
 const sortedPlatforms = Object.fromEntries(Object.entries(platforms).sort(([a], [b]) => a.localeCompare(b)));
 const catalog = { generated: new Date().toISOString().slice(0, 10), base: BASE, vehicles, releases: sortedRel, platforms: sortedPlatforms };
 writeFileSync(out, JSON.stringify(catalog));
+// Small id -> board names table for the Overview (the full catalogue is only loaded for flashing)
+const boards: Record<number, string[]> = {};
+for (const [name, p] of Object.entries(sortedPlatforms)) (boards[p.id] ??= []).push(name);
+writeFileSync(join(dirname(out), 'boards.json'), JSON.stringify(boards));
 console.log(`${Object.keys(platforms).length} platforms, ${sortedRel.length} releases, ${Object.keys(vehicles).length} vehicles; skipped ${skipped}; ${(JSON.stringify(catalog).length / 1024).toFixed(0)} KB`);
 console.log(vehicles);

@@ -246,7 +246,7 @@ const levels = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
             @keydown.enter="!isGcs(n.id) && (selectedId = n.id)"
           >
             <td class="mono">{{ n.id }}</td>
-            <td>{{ n.info?.name ?? (isGcs(n.id) ? $t('can.thisGcs') : '…') }}</td>
+            <td :class="{ muted: !n.info }">{{ n.info?.name ?? (isGcs(n.id) ? $t('can.thisGcs') : n.infoFailed ? $t('can.noInfo') : '…') }}</td>
             <td :class="`h${n.status.health}`">{{ n.online ? healthName(n.status.health) : $t('can.offline') }}</td>
             <td :class="{ upd: n.status.mode === Mode.SOFTWARE_UPDATE }">{{ modeName(n.status.mode) }}</td>
             <td class="mono">{{ uptime(n.status.uptime_sec) }}</td>

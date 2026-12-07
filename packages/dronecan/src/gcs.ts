@@ -17,6 +17,8 @@ export interface BusNode {
   online: boolean;
   lastSeen: number;
   info?: NodeInfo;
+  /** GetNodeInfo went unanswered (e.g. the autopilot's own node, which can't receive forwarded requests). */
+  infoFailed?: boolean;
 }
 
 export interface CanParam {
@@ -113,7 +115,7 @@ export class DroneCanGcs {
   private onStatus(id: number, status: NodeStatus): void {
     const prev = this.nodes.get(id);
     const restarted = !prev || status.uptime_sec < prev.status.uptime_sec || !prev.online;
-    this.nodes.set(id, { id, status, online: true, lastSeen: Date.now(), info: prev?.info });
+    this.nodes.set(id, { id, status, online: true, lastSeen: Date.now(), info: prev?.info, infoFailed: prev?.infoFailed });
     // New node, or it rebooted (e.g. after an update): (re)read its identity and versions
     if (restarted) void this.refreshInfo(id);
     this.changed();
@@ -123,10 +125,16 @@ export class DroneCanGcs {
     try {
       const info = await this.node.request(id, GET_NODE_INFO, {}, { timeoutMs: 1000, retries: 2 });
       const n = this.nodes.get(id);
-      if (n) n.info = info;
+      if (n) {
+        n.info = info;
+        n.infoFailed = false;
+      }
       this.changed();
       return info;
     } catch {
+      const n = this.nodes.get(id);
+      if (n) n.infoFailed = true;
+      this.changed();
       return undefined;
     }
   }

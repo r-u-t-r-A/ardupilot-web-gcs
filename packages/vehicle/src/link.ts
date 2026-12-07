@@ -5,7 +5,7 @@ import {
 import { firmwareForType, modeName } from './modes.ts';
 import { ParamManager, type ParamEvent } from './params.ts';
 import { CalibrationManager, type CalState } from './cal.ts';
-import { decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
+import { boardNameFromBanner, decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
   /** Write raw bytes to the transport. */
@@ -260,6 +260,8 @@ export class GcsLink {
     void this.requestMessage('AUTOPILOT_VERSION', 2000, { retries: 1 })
       .catch(() => undefined)
       .then(() => {
+        // The boot banner names the board and firmware; ask for it as Mission Planner does
+        void this.command(MAV_CMD.MAV_CMD_DO_SEND_BANNER, [], { retries: 1 }).catch(() => undefined);
         if (this.opts.autoLoadParams !== false && this.vehicle) void this.params.fetchAll();
       });
   }
@@ -275,6 +277,11 @@ export class GcsLink {
         return;
       }
       this.chunks.delete(id);
+    }
+    const board = boardNameFromBanner(full);
+    if (board && this.vehicle && this.vehicle.boardName !== board) {
+      this.vehicle.boardName = board;
+      this.opts.onChange?.();
     }
     const st: StatusText = { time: Date.now(), severity, text: full };
     this.statusTexts.push(st);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { hasBatteryMonitor, unhealthySensors } from '@gcs/vehicle';
+import boards from '@gcs/flasher/boards.json';
 import { useLinkStore } from '../stores/link.ts';
 import { gpsFixName, hex4, mavStateName, mavTypeName, versionString } from '../format.ts';
 import MessagesPanel from '../components/MessagesPanel.vue';
@@ -9,6 +10,13 @@ const link = useLinkStore();
 const v = computed(() => link.vehicle);
 const bad = computed(() => (v.value ? unhealthySensors(v.value.sensors) : []));
 const f = (n: number, d = 1) => n.toFixed(d);
+/** Board name: from the boot banner (exact build), else every build that uses this bootloader board id. */
+const board = computed(() => {
+  const id = v.value?.version?.boardId;
+  const named = v.value?.boardName ?? (id !== undefined ? (boards as Record<string, string[]>)[id]?.join(' / ') : undefined);
+  if (named && id) return `${named} (id ${id})`;
+  return named ?? (id ? `id ${id}` : '—');
+});
 </script>
 
 <template>
@@ -31,7 +39,7 @@ const f = (n: number, d = 1) => n.toFixed(d);
         <dt>{{ $t('vehicle.type') }}</dt><dd>{{ mavTypeName(v.mavType) }}</dd>
         <dt>{{ $t('vehicle.firmware') }}</dt><dd>{{ versionString(v.version) }}</dd>
         <dt>{{ $t('vehicle.board') }}</dt>
-        <dd>{{ v.version && (v.version.vendorId || v.version.productId) ? `${hex4(v.version.vendorId)}:${hex4(v.version.productId)}` : '—' }}</dd>
+        <dd :title="v.version && (v.version.vendorId || v.version.productId) ? `USB ${hex4(v.version.vendorId)}:${hex4(v.version.productId)}` : undefined">{{ board }}</dd>
         <dt>{{ $t('vehicle.sysid') }}</dt><dd>{{ v.sysid }} / {{ v.compid }}</dd>
       </dl>
     </section>
