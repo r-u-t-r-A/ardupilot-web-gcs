@@ -193,3 +193,23 @@ test('real autopilot: board name, firmware detection, DroneCAN, tuning calculato
   // Read-only: nothing written
   await expect(page.locator('.result')).toHaveCount(0);
 });
+
+test('real autopilot: read the mission (read-only: never writes)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('section.card', { hasText: 'Vehicle' }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Plan' }).click();
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Read from vehicle' }).click();
+  await expect(page.getByText(/Read \d+ items from the vehicle/)).toBeVisible({ timeout: 60_000 });
+  console.log(`plan: ${await page.locator('.status').innerText()} · ${await page.locator('.stats').innerText()}`);
+  for (const r of await page.locator('.mission tbody tr:not(:has(td.empty))').all()) {
+    const cmd = await r.locator('select.cmd option:checked').innerText();
+    const vals = await r.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    console.log(`plan item: ${cmd.padEnd(18)} p=${vals.slice(0, 4).join(',')} lat=${vals[4]} lon=${vals[5]} alt=${vals[6]}`);
+  }
+  await expect(page.getByRole('button', { name: 'Write to vehicle' })).toBeVisible(); // never pressed
+  await page.screenshot({ path: 'e2e/screenshots/hw-plan.png' });
+});

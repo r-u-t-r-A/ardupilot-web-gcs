@@ -1,52 +1,21 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { Map as MlMap, Marker, GeoJSONSource, StyleSpecification } from 'maplibre-gl';
+import type { Map as MlMap, Marker, GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { VehicleState } from '@gcs/vehicle';
+import { BASEMAPS, basemapStyle, savedBasemap, type Basemap } from '../map/basemaps.ts';
 
 const props = defineProps<{ vehicle: VehicleState | null; track: [number, number][] }>();
 const emit = defineEmits<{ clearTrack: [] }>();
 
-/**
- * Raster basemaps. Tiles are cached by the service worker (see vite.config.ts) as they are
- * viewed; no bulk download (the OSM tile policy forbids it).
- */
-const BASEMAPS = {
-  satellite: {
-    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-    maxzoom: 19,
-  },
-  streets: {
-    tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxzoom: 19,
-  },
-} as const;
-type Basemap = keyof typeof BASEMAPS;
-
 const container = ref<HTMLElement>();
 const map = shallowRef<MlMap>();
 const error = ref<string>();
-const basemap = ref<Basemap>((localStorage.getItem('gcs.basemap') as Basemap) || 'satellite');
+const basemap = ref<Basemap>(savedBasemap());
 const follow = ref(true);
 let vehicleMarker: Marker | undefined;
 let homeMarker: Marker | undefined;
 let centred = false;
-
-function style(): StyleSpecification {
-  return {
-    version: 8,
-    sources: Object.fromEntries(
-      Object.entries(BASEMAPS).map(([k, b]) => [k, { type: 'raster', tiles: [...b.tiles], tileSize: 256, attribution: b.attribution, maxzoom: b.maxzoom }]),
-    ),
-    layers: [
-      ...Object.keys(BASEMAPS).map((k) => ({
-        id: k, type: 'raster' as const, source: k, layout: { visibility: (k === basemap.value ? 'visible' : 'none') as 'visible' | 'none' },
-      })),
-    ],
-  };
-}
 
 function vehicleElement(): HTMLElement {
   const el = document.createElement('div');
@@ -68,7 +37,7 @@ onMounted(async () => {
     const ml = await import('maplibre-gl');
     const m = new ml.Map({
       container: container.value!,
-      style: style(),
+      style: basemapStyle(basemap.value),
       center: [0, 20],
       zoom: 1.5,
       attributionControl: { compact: true },

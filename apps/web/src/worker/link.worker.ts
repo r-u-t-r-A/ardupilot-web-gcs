@@ -81,6 +81,9 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   canSetParam: (node: number, name: string, value: never) => can.gcs.setParam(node, name, value),
   canSave: (node: number) => can.gcs.saveParams(node),
   canRestart: (node: number) => can.gcs.restart(node),
+  missionDownload: (type: number) => link.mission.download(type, (p) => post({ t: 'missionProgress', p: { ...p, dir: 'down' } })),
+  missionUpload: (items: never, type: number) => link.mission.upload(items, type, (p) => post({ t: 'missionProgress', p: { ...p, dir: 'up' } })),
+  missionClear: (type: number) => link.mission.clear(type),
   canUpdate: (node: number, image: Uint8Array) => can.gcs.updateFirmware(node, image, (p) => post({ t: 'canUpdate', p })),
   setStreamRate: async (stream: number, hz: number) => link.requestStreams({ [stream]: hz }),
 };

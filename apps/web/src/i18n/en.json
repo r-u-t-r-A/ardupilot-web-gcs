@@ -9,7 +9,8 @@
     "flightData": "Flight Data",
     "firmware": "Firmware",
     "dronecan": "DroneCAN",
-    "tuning": "Tuning"
+    "tuning": "Tuning",
+    "plan": "Plan"
   },
   "connect": {
     "port": "Connection",
@@ -540,5 +541,42 @@
       "filters": "Filters and harmonic notch",
       "knob": "In-flight tuning knob (CH6 etc.)"
     }
+  },
+  "plan": {
+    "read": "Read from vehicle",
+    "write": "Write to vehicle",
+    "open": "Open file…",
+    "save": "Save file",
+    "clear": "Clear",
+    "defaultAlt": "Default alt",
+    "frame": "Frame",
+    "setAllAlt": "Set all altitudes",
+    "insert": "Insert command…",
+    "frames": {
+      "relative": "Relative",
+      "absolute": "Absolute (MSL)",
+      "terrain": "Terrain"
+    },
+    "stats": "{n} items · {dist}",
+    "command": "Command",
+    "lat": "Lat",
+    "lon": "Lon",
+    "alt": "Alt",
+    "dist": "Dist",
+    "bearing": "AZ",
+    "up": "Move up",
+    "down": "Move down",
+    "delete": "Delete",
+    "empty": "Click the map to add waypoints, or read the mission from the vehicle.",
+    "mapHint": "Click to add a waypoint · drag to move",
+    "zoom": "Zoom to mission",
+    "discardEdits": "Discard the unsaved changes to this mission?",
+    "readDone": "Read {n} items from the vehicle.",
+    "writeDone": "Wrote {n} items to the vehicle (confirmed).",
+    "loaded": "Loaded {n} items from {file}.",
+    "reading": "Reading {done} / {total}…",
+    "writing": "Writing {done} / {total}…",
+    "unsaved": "Not written to the vehicle yet.",
+    "noHome": "No home position (no GPS fix and none in a file): distances start at the first waypoint."
   }
 }

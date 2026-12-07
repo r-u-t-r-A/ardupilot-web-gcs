@@ -30,6 +30,13 @@ export interface SimVehicleOptions {
   onReboot?(toBootloader: boolean): void;
   /** The DroneCAN bus on CAN1 (default: a GPS and an airspeed sensor). */
   canBus?: SimCanBus;
+  /** Drop every Nth mission protocol message we send (exercises retries). */
+  dropMissionEvery?: number;
+}
+
+export interface SimMissionItem {
+  frame: number; command: number; current: number; autocontinue: number;
+  param1: number; param2: number; param3: number; param4: number; x: number; y: number; z: number;
 }
 
 const ACCEL_PROMPTS: Record<number, string> = {
@@ -56,6 +63,10 @@ export class SimVehicle {
   private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
   private ftpFile?: Uint8Array;
   readonly canBus: SimCanBus;
+  /** Stored missions by mission type (0 mission, 1 fence, 2 rally); positions as *1e7 ints like ArduPilot. */
+  readonly missions = new Map<number, SimMissionItem[]>([[0, []], [1, []], [2, []]]);
+  private missionUpload?: { type: number; count: number; items: SimMissionItem[]; next: number; timer: ReturnType<typeof setInterval>; last: number };
+  private missionSent = 0;
   /** CAN bus being forwarded to the GCS (MAV_CMD_CAN_FORWARD), 0 = none; stops 5 s after the last request. */
   canForwardBus = 0;
   private canForwardUntil = 0;
@@ -105,6 +116,7 @@ export class SimVehicle {
   stop(): void {
     this.timers.forEach(clearInterval);
     this.timers = [];
+    if (this.missionUpload) clearInterval(this.missionUpload.timer);
     this.canBus.stop();
     if (this.magCal) clearInterval(this.magCal.timer);
   }
@@ -156,6 +168,14 @@ export class SimVehicle {
       }
       if (m.name === 'PARAM_SET') this.onParamSet(m.data);
       if (m.name === 'FILE_TRANSFER_PROTOCOL') this.onFtp(decodeFtp(m.data.payload));
+      if (m.name === 'MISSION_REQUEST_LIST') this.missionSend('MISSION_COUNT', { target_system: 255, target_component: 190, count: this.missionItems(m.data.mission_type).length, mission_type: m.data.mission_type });
+      if (m.name === 'MISSION_REQUEST_INT' || m.name === 'MISSION_REQUEST') this.sendMissionItem(m.data.seq, m.data.mission_type);
+      if (m.name === 'MISSION_COUNT') this.startMissionUpload(m.data.count, m.data.mission_type);
+      if (m.name === 'MISSION_ITEM_INT') this.receiveMissionItem(m.data);
+      if (m.name === 'MISSION_CLEAR_ALL') {
+        this.missions.set(m.data.mission_type, []);
+        this.send('MISSION_ACK', { target_system: 255, target_component: 190, type: 0, mission_type: m.data.mission_type });
+      }
       if (m.name === 'CAN_FRAME' && m.data.bus === 0 && this.canForwardBus === 1 && m.data.id & 0x80000000) {
         // Frames from the GCS go out on the bus (the autopilot transmits them)
         this.canBus.transmit(null, { id: (m.data.id & 0x1fffffff) >>> 0, data: m.data.data.slice(0, m.data.len) });
@@ -323,6 +343,57 @@ export class SimVehicle {
       }
     }, this.opts.magCalMsPerPct ?? 30);
     this.magCal = { pct, timer };
+  }
+
+  // ---- mission protocol (server side, like ArduPilot's GCS_MAVLink mission handling) ----
+
+  private missionSend<K extends MessageName>(name: K, data: Partial<MessageMap[K]>) {
+    if (this.opts.dropMissionEvery && ++this.missionSent % this.opts.dropMissionEvery === 0) return;
+    this.send(name, data);
+  }
+
+  /** As ArduPilot: a mission's item 0 is always the current home. */
+  missionItems(type: number): SimMissionItem[] {
+    const items = this.missions.get(type) ?? [];
+    if (type !== 0) return items;
+    const home: SimMissionItem = { frame: 0, command: 16, current: 0, autocontinue: 1, param1: 0, param2: 0, param3: 0, param4: 0, x: Math.round(HOME[0] * 1e7), y: Math.round(HOME[1] * 1e7), z: 584 };
+    return [home, ...items];
+  }
+
+  private sendMissionItem(seq: number, type: number) {
+    const it = this.missionItems(type)[seq];
+    if (!it) return this.send('MISSION_ACK', { target_system: 255, target_component: 190, type: 13 /* INVALID_SEQUENCE */, mission_type: type });
+    this.missionSend('MISSION_ITEM_INT', { target_system: 255, target_component: 190, seq, mission_type: type, ...it });
+  }
+
+  private startMissionUpload(count: number, type: number) {
+    if (this.missionUpload) clearInterval(this.missionUpload.timer);
+    if (count > 700) return this.send('MISSION_ACK', { target_system: 255, target_component: 190, type: 4 /* NO_SPACE */, mission_type: type });
+    const up = { type, count, items: [] as SimMissionItem[], next: 0, last: Date.now(), timer: setInterval(() => {
+      // ArduPilot re-requests an item that didn't arrive
+      if (Date.now() - up.last > 400) this.requestMissionItem();
+    }, 200) };
+    this.missionUpload = up;
+    this.requestMissionItem();
+  }
+
+  private requestMissionItem() {
+    const up = this.missionUpload!;
+    up.last = Date.now();
+    this.missionSend('MISSION_REQUEST_INT', { target_system: 255, target_component: 190, seq: up.next, mission_type: up.type });
+  }
+
+  private receiveMissionItem(d: MessageMap['MISSION_ITEM_INT']) {
+    const up = this.missionUpload;
+    if (!up || d.mission_type !== up.type || d.seq !== up.next) return; // duplicates are ignored
+    up.items.push({ frame: d.frame, command: d.command, current: d.current, autocontinue: d.autocontinue, param1: d.param1, param2: d.param2, param3: d.param3, param4: d.param4, x: d.x, y: d.y, z: d.z });
+    up.next++;
+    if (up.next < up.count) return this.requestMissionItem();
+    clearInterval(up.timer);
+    this.missionUpload = undefined;
+    // Item 0 (home) is not stored as a mission item
+    this.missions.set(up.type, up.type === 0 ? up.items.slice(1) : up.items);
+    this.send('MISSION_ACK', { target_system: 255, target_component: 190, type: 0, mission_type: up.type });
   }
 
   /** Like ArduPilot: arming is refused while the accelerometers are uncalibrated (all offsets 0). */

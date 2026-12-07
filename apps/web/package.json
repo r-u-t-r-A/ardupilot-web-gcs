@@ -21,7 +21,8 @@
     "vue-i18n": "^10.0.5",
     "vue-router": "^4.5.0",
     "@gcs/flasher": "*",
-    "@gcs/dronecan": "*"
+    "@gcs/dronecan": "*",
+    "@gcs/mission": "*"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",

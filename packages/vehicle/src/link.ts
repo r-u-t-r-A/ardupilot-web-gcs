@@ -5,6 +5,7 @@ import {
 import { firmwareForType, modeName } from './modes.ts';
 import { ParamManager, type ParamEvent } from './params.ts';
 import { CalibrationManager, type CalState } from './cal.ts';
+import { MissionClient } from './mission.ts';
 import { boardNameFromBanner, decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
@@ -71,6 +72,7 @@ export class GcsLink {
   status: LinkSnapshot['status'] = 'waiting';
   readonly params: ParamManager;
   readonly cal: CalibrationManager;
+  readonly mission: MissionClient;
 
   private handlers = new Map<number, Set<Handler>>();
   private active = new Map<number, Pending>();
@@ -85,6 +87,7 @@ export class GcsLink {
   constructor(private readonly opts: GcsLinkOptions) {
     this.params = new ParamManager(this, (e) => opts.onParams?.(e));
     this.cal = new CalibrationManager(this, (s) => opts.onCal?.(s));
+    this.mission = new MissionClient(this);
   }
 
   start(): void {

@@ -76,7 +76,16 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Basic tuning sliders with linked parameters.
   - Extended tuning of every PID group, with "lock pitch to roll".
 
-Next: DFU, then the Tauri desktop app (phase 6).
+- **Mission planning (Plan):**
+  - Map editing: click to add, drag to move (the route follows live).
+  - Mission table like Mission Planner's grid. Parameter labels per vehicle come from Mission
+    Planner's `mavcmd.xml` (`packages/mission/scripts/mavcmd.ts`). Shows distances and bearings.
+  - Default altitude and frame, set all altitudes.
+  - Read and write over the MAVLink mission protocol (`MISSION_ITEM_INT`, item 0 = home,
+    resilient to lost messages).
+  - `.waypoints` read and written byte-identical to Mission Planner; `.plan` import.
+
+Next: extra sensors, then DFU and the Tauri desktop app (phase 6).
 
 ## Quick start
 
@@ -118,6 +127,7 @@ log out and back in.
 | `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands, parameters, MAVFTP client, `.param` files. No DOM; runs in the worker and in Node tests |
 | `packages/param-meta` | `apm.pdef.xml` parser and documentation URLs |
 | `packages/flasher` | .apj parser, bootloader protocol (port of Mission Planner's Uploader.cs), firmware catalogue |
+| `packages/mission` | Mission items, command labels (from Mission Planner's mavcmd.xml), .waypoints/.plan files, geo helpers |
 | `packages/dronecan` | DroneCAN (UAVCAN v0) bit serialization, transfers, the types the GCS needs, node and GCS logic |
 | `apps/web` | Vue 3 + Pinia + vue-i18n + PWA |
 | `tools/ws-bridge` | UDP/TCP ↔ WebSocket relay |
