@@ -11,6 +11,16 @@ export const router = createRouter({
     { path: '/firmware', name: 'firmware', component: () => import('./views/FirmwareView.vue') },
     { path: '/dronecan', name: 'dronecan', component: () => import('./views/DroneCanView.vue') },
     {
+      path: '/tuning',
+      component: () => import('./views/TuningView.vue'),
+      children: [
+        { path: '', redirect: '/tuning/initial' },
+        { path: 'initial', component: () => import('./components/tuning/InitialParams.vue') },
+        { path: 'basic', component: () => import('./components/tuning/BasicTuning.vue') },
+        { path: 'extended', component: () => import('./components/tuning/ExtendedTuning.vue') },
+      ],
+    },
+    {
       path: '/setup',
       component: () => import('./views/SetupView.vue'),
       children: [

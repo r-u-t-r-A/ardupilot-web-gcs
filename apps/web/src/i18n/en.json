@@ -8,7 +8,8 @@
     "parameters": "Parameters",
     "flightData": "Flight Data",
     "firmware": "Firmware",
-    "dronecan": "DroneCAN"
+    "dronecan": "DroneCAN",
+    "tuning": "Tuning"
   },
   "connect": {
     "port": "Connection",
@@ -471,5 +472,72 @@
       "failed": "Update failed."
     },
     "log": "Device messages"
+  },
+  "tune": {
+    "unsupported": "These tuning screens are for multicopters and QuadPlanes. For this vehicle, tune in Parameters.",
+    "tab": {
+      "initial": "Initial parameters",
+      "basic": "Basic tuning",
+      "extended": "Extended tuning"
+    },
+    "initialTitle": "Initial parameter calculator",
+    "initialIntro": "Works out a safe first tune from prop size and battery, as Mission Planner does (following ArduPilot's tuning guide). Review the changes, write them, then test-fly carefully.",
+    "prop": "Prop size (inches)",
+    "cells": "Battery cells",
+    "battery": "Battery type",
+    "cellMax": "Cell full (V)",
+    "cellMin": "Cell empty (V)",
+    "tmotor": "T-Motor ESCs (thrust expo 0.2, PWM range 1100–1940)",
+    "suggested": "Add suggested settings: battery failsafes and a 150 m / 120 m fence",
+    "calculate": "Calculate",
+    "compare": "Changes",
+    "new": "New",
+    "write": "Write {n} change to the autopilot | Write {n} changes to the autopilot",
+    "writing": "Writing…",
+    "written": "{n} parameters written and confirmed. Check them before flight.",
+    "afterFlight": "After the first test flight (land and disarm first), set:",
+    "guide": "Full tuning process:",
+    "basicTitle": "Basic tuning",
+    "basicIntro": "Each slider moves its parameter and the ones linked to it. Write the changes when you're happy.",
+    "alsoSets": "Also sets:",
+    "slider": {
+      "rp": {
+        "title": "Roll/pitch sensitivity",
+        "desc": "Slide right if the copter is sluggish, left if it is twitchy.",
+        "low": "Softer",
+        "high": "Sharper"
+      },
+      "climb": {
+        "title": "Climb sensitivity",
+        "desc": "Slide right to climb more aggressively, left to climb more gently.",
+        "low": "Gentle",
+        "high": "Aggressive"
+      },
+      "feel": {
+        "title": "RC feel (input time constant)",
+        "desc": "Smaller values give a crisper response to the sticks, larger values a softer one.",
+        "low": "Crisp",
+        "high": "Soft"
+      },
+      "hover": {
+        "title": "Throttle hover",
+        "desc": "Throttle needed to hover. Usually learned automatically in flight (MOT_HOVER_LEARN).",
+        "low": "Low",
+        "high": "High"
+      }
+    },
+    "extendedTitle": "Extended tuning",
+    "lock": "Lock pitch to roll",
+    "group": {
+      "rateRoll": "Rate roll",
+      "ratePitch": "Rate pitch",
+      "rateYaw": "Rate yaw",
+      "angle": "Stabilize (angle)",
+      "altitude": "Altitude hold",
+      "position": "Position (loiter)",
+      "nav": "Waypoint navigation",
+      "filters": "Filters and harmonic notch",
+      "knob": "In-flight tuning knob (CH6 etc.)"
+    }
   }
 }

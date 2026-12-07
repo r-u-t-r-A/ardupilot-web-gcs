@@ -8,6 +8,7 @@ const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
 const nav = [
   { key: 'overview', to: '/' },
   { key: 'setup', to: '/setup' },
+  { key: 'tuning', to: '/tuning' },
   { key: 'parameters', to: '/parameters' },
   { key: 'flightData', to: '/flight' },
   { key: 'firmware', to: '/firmware' },

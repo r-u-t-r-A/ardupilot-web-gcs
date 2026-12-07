@@ -69,6 +69,13 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - The DroneCAN codec is checked against golden vectors from pydronecan
     (`packages/dronecan/scripts/golden.py`).
 
+- **Tuning (multicopter and QuadPlane):**
+  - Initial parameter calculator ported from Mission Planner. It's checked against 156 cases
+    produced by Mission Planner's own code compiled with Mono
+    (`packages/vehicle/scripts/initial-params-golden.py`).
+  - Basic tuning sliders with linked parameters.
+  - Extended tuning of every PID group, with "lock pitch to roll".
+
 Next: DFU, then the Tauri desktop app (phase 6).
 
 ## Quick start

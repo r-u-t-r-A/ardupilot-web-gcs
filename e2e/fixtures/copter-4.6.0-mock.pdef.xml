@@ -335,6 +335,46 @@
           <value code="9">Disabled</value>
         </values>
       </param>
+      <param humanName="Channel 6 Tuning" name="ArduCopter:TUNE" documentation="Controls which parameters (normally PID gains) are being tuned with transmitter's channel 6 knob" user="Standard">
+        <values>
+          <value code="0">None</value>
+          <value code="1">Stab Roll/Pitch kP</value>
+          <value code="4">Rate Roll/Pitch kP</value>
+          <value code="5">Rate Roll/Pitch kI</value>
+          <value code="21">Rate Roll/Pitch kD</value>
+          <value code="3">Stab Yaw kP</value>
+          <value code="6">Rate Yaw kP</value>
+          <value code="26">Rate Yaw kD</value>
+          <value code="56">Rate Yaw Filter</value>
+          <value code="55">Motor Yaw Headroom</value>
+          <value code="14">AltHold kP</value>
+          <value code="7">Throttle Rate kP</value>
+          <value code="34">Throttle Accel kP</value>
+          <value code="35">Throttle Accel kI</value>
+          <value code="36">Throttle Accel kD</value>
+          <value code="12">Loiter Pos kP</value>
+          <value code="22">Velocity XY kP</value>
+          <value code="28">Velocity XY kI</value>
+          <value code="10">WP Speed</value>
+          <value code="25">Acro Roll/Pitch deg/s</value>
+          <value code="40">Acro Yaw deg/s</value>
+          <value code="45">RC Feel</value>
+          <value code="13">Heli Ext Gyro</value>
+          <value code="38">Declination</value>
+          <value code="39">Circle Rate</value>
+          <value code="46">Rate Pitch kP</value>
+          <value code="47">Rate Pitch kI</value>
+          <value code="48">Rate Pitch kD</value>
+          <value code="49">Rate Roll kP</value>
+          <value code="50">Rate Roll kI</value>
+          <value code="51">Rate Roll kD</value>
+          <value code="52">Rate Pitch FF</value>
+          <value code="53">Rate Roll FF</value>
+          <value code="54">Rate Yaw FF</value>
+          <value code="58">SysID Magnitude</value>
+          <value code="59">PSC Angle Max</value>
+        </values>
+      </param>
       <param humanName="Frame Type (+, X, V, etc)" name="ArduCopter:FRAME_TYPE" documentation="Controls motor mixing for multicopters.  Not used for Tri or Traditional Helicopters." user="Standard">
         <values>
           <value code="0">Plus</value>
@@ -414,6 +454,10 @@
         <field name="Range">0 500</field>
         <field name="Increment">10</field>
       </param>
+      <param humanName="Tuning minimum" name="ArduCopter:TUNE_MIN" documentation="Minimum value that the parameter currently being tuned with the transmitter's channel 6 knob will be set to" user="Standard">
+</param>
+      <param humanName="Tuning maximum" name="ArduCopter:TUNE_MAX" documentation="Maximum value that the parameter currently being tuned with the transmitter's channel 6 knob will be set to" user="Standard">
+</param>
       <param humanName="Failsafe options bitmask" name="ArduCopter:FS_OPTIONS" documentation="Bitmask of additional options for battery, radio, &amp; GCS failsafes. 0 (default) disables all options." user="Advanced">
         <bitmask>
           <bit code="0">Continue if in Auto on RC failsafe</bit>
@@ -583,9 +627,29 @@
         <field name="Range">0.01 2.0</field>
         <field name="Increment">0.01</field>
       </param>
+      <param humanName="Roll axis rate controller I gain maximum" name="ATC_RAT_RLL_IMAX" documentation="Roll axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
       <param humanName="Roll axis rate controller D gain" name="ATC_RAT_RLL_D" documentation="Roll axis rate controller D gain.  Compensates for short-term change in desired roll rate vs actual roll rate" user="Standard">
         <field name="Range">0.0 0.05</field>
         <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Roll axis rate controller feed forward" name="ATC_RAT_RLL_FF" documentation="Roll axis rate controller feed forward" user="Standard">
+        <field name="Range">0 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Roll axis rate controller target frequency in Hz" name="ATC_RAT_RLL_FLTT" documentation="Roll axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">5 100</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Roll axis rate controller error frequency in Hz" name="ATC_RAT_RLL_FLTE" documentation="Roll axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">0 100</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
       </param>
       <param humanName="Roll axis rate controller derivative frequency in Hz" name="ATC_RAT_RLL_FLTD" documentation="Roll axis rate controller derivative frequency in Hz" user="Standard">
         <field name="Range">5 100</field>
@@ -601,9 +665,35 @@
         <field name="Range">0.01 2.0</field>
         <field name="Increment">0.01</field>
       </param>
+      <param humanName="Pitch axis rate controller I gain maximum" name="ATC_RAT_PIT_IMAX" documentation="Pitch axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
       <param humanName="Pitch axis rate controller D gain" name="ATC_RAT_PIT_D" documentation="Pitch axis rate controller D gain.  Compensates for short-term change in desired pitch rate vs actual pitch rate" user="Standard">
         <field name="Range">0.0 0.05</field>
         <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Pitch axis rate controller feed forward" name="ATC_RAT_PIT_FF" documentation="Pitch axis rate controller feed forward" user="Standard">
+        <field name="Range">0 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Pitch axis rate controller target frequency in Hz" name="ATC_RAT_PIT_FLTT" documentation="Pitch axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">5 100</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Pitch axis rate controller error frequency in Hz" name="ATC_RAT_PIT_FLTE" documentation="Pitch axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">0 100</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Pitch axis rate controller derivative frequency in Hz" name="ATC_RAT_PIT_FLTD" documentation="Pitch axis rate controller derivative frequency in Hz" user="Standard">
+        <field name="Range">5 100</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
       </param>
       <param humanName="Yaw axis rate controller P gain" name="ATC_RAT_YAW_P" documentation="Yaw axis rate controller P gain.  Corrects in proportion to the difference between the desired yaw rate vs actual yaw rate" user="Standard">
         <field name="Range">0.10 2.50</field>
@@ -613,6 +703,39 @@
         <field name="Range">0.010 1.0</field>
         <field name="Increment">0.01</field>
       </param>
+      <param humanName="Yaw axis rate controller I gain maximum" name="ATC_RAT_YAW_IMAX" documentation="Yaw axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Yaw axis rate controller D gain" name="ATC_RAT_YAW_D" documentation="Yaw axis rate controller D gain.  Compensates for short-term change in desired yaw rate vs actual yaw rate" user="Standard">
+        <field name="Range">0.000 0.02</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Yaw axis rate controller feed forward" name="ATC_RAT_YAW_FF" documentation="Yaw axis rate controller feed forward" user="Standard">
+        <field name="Range">0 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Yaw axis rate controller target frequency in Hz" name="ATC_RAT_YAW_FLTT" documentation="Yaw axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">1 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Yaw axis rate controller error frequency in Hz" name="ATC_RAT_YAW_FLTE" documentation="Yaw axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">0 20</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Yaw axis rate controller derivative frequency in Hz" name="ATC_RAT_YAW_FLTD" documentation="Yaw axis rate controller derivative frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Throttle Mix Manual" name="ATC_THR_MIX_MAN" documentation="Throttle vs attitude control prioritisation used during manual flight (higher values mean we prioritise attitude control over throttle)" user="Advanced">
+        <field name="Range">0.1 0.9</field>
+      </param>
       <param humanName="Roll axis rate controller P gain" name="ATC_RAT_RLL_P" documentation="Roll axis rate controller P gain.  Corrects in proportion to the difference between the desired roll rate vs actual roll rate" user="Standard">
         <field name="Range">0.0 0.35</field>
         <field name="Increment">0.005</field>
@@ -621,9 +744,29 @@
         <field name="Range">0.0 0.6</field>
         <field name="Increment">0.01</field>
       </param>
+      <param humanName="Roll axis rate controller I gain maximum" name="ATC_RAT_RLL_IMAX" documentation="Roll axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
       <param humanName="Roll axis rate controller D gain" name="ATC_RAT_RLL_D" documentation="Roll axis rate controller D gain.  Compensates for short-term change in desired roll rate vs actual roll rate" user="Standard">
         <field name="Range">0.0 0.03</field>
         <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Roll axis rate controller feed forward" name="ATC_RAT_RLL_FF" documentation="Roll axis rate controller feed forward" user="Standard">
+        <field name="Range">0.05 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Roll axis rate controller target frequency in Hz" name="ATC_RAT_RLL_FLTT" documentation="Roll axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Roll axis rate controller error frequency in Hz" name="ATC_RAT_RLL_FLTE" documentation="Roll axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
       </param>
       <param humanName="Roll axis rate controller derivative frequency in Hz" name="ATC_RAT_RLL_FLTD" documentation="Roll axis rate controller derivative frequency in Hz" user="Standard">
         <field name="Range">0 50</field>
@@ -639,9 +782,35 @@
         <field name="Range">0.0 0.6</field>
         <field name="Increment">0.01</field>
       </param>
+      <param humanName="Pitch axis rate controller I gain maximum" name="ATC_RAT_PIT_IMAX" documentation="Pitch axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
       <param humanName="Pitch axis rate controller D gain" name="ATC_RAT_PIT_D" documentation="Pitch axis rate controller D gain.  Compensates for short-term change in desired pitch rate vs actual pitch rate" user="Standard">
         <field name="Range">0.0 0.03</field>
         <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Pitch axis rate controller feed forward" name="ATC_RAT_PIT_FF" documentation="Pitch axis rate controller feed forward" user="Standard">
+        <field name="Range">0.05 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Pitch axis rate controller target frequency in Hz" name="ATC_RAT_PIT_FLTT" documentation="Pitch axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Pitch axis rate controller error frequency in Hz" name="ATC_RAT_PIT_FLTE" documentation="Pitch axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Pitch axis rate controller derivative frequency in Hz" name="ATC_RAT_PIT_FLTD" documentation="Pitch axis rate controller derivative frequency in Hz" user="Standard">
+        <field name="Range">0 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
       </param>
       <param humanName="Yaw axis rate controller P gain" name="ATC_RAT_YAW_P" documentation="Yaw axis rate controller P gain.  Corrects in proportion to the difference between the desired yaw rate vs actual yaw rate" user="Standard">
         <field name="Range">0.180 0.60</field>
@@ -650,6 +819,36 @@
       <param humanName="Yaw axis rate controller I gain" name="ATC_RAT_YAW_I" documentation="Yaw axis rate controller I gain.  Corrects long-term difference in desired yaw rate vs actual yaw rate" user="Standard">
         <field name="Range">0.01 0.2</field>
         <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Yaw axis rate controller I gain maximum" name="ATC_RAT_YAW_IMAX" documentation="Yaw axis rate controller I gain maximum.  Constrains the maximum that the I term will output" user="Standard">
+        <field name="Range">0 1</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Yaw axis rate controller D gain" name="ATC_RAT_YAW_D" documentation="Yaw axis rate controller D gain.  Compensates for short-term change in desired yaw rate vs actual yaw rate" user="Standard">
+        <field name="Range">0.000 0.02</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Yaw axis rate controller feed forward" name="ATC_RAT_YAW_FF" documentation="Yaw axis rate controller feed forward" user="Standard">
+        <field name="Range">0 0.5</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Yaw axis rate controller target frequency in Hz" name="ATC_RAT_YAW_FLTT" documentation="Yaw axis rate controller target frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Yaw axis rate controller error frequency in Hz" name="ATC_RAT_YAW_FLTE" documentation="Yaw axis rate controller error frequency in Hz" user="Standard">
+        <field name="Range">5 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
+      </param>
+      <param humanName="Yaw axis rate controller derivative frequency in Hz" name="ATC_RAT_YAW_FLTD" documentation="Yaw axis rate controller derivative frequency in Hz" user="Standard">
+        <field name="Range">0 50</field>
+        <field name="Increment">1</field>
+        <field name="Units">Hz</field>
+        <field name="UnitText">hertz</field>
       </param>
       <param humanName="Battery monitoring" name="BATT_MONITOR" documentation="Controls enabling monitoring of the battery's voltage and current" user="Standard">
         <values>
@@ -1179,6 +1378,37 @@
         <field name="Units">Hz</field>
         <field name="UnitText">hertz</field>
       </param>
+      <param humanName="Harmonic Notch Filter attenuation" name="INS_HNTCH_ATT" documentation="Harmonic Notch Filter attenuation in dB. Values greater than 40dB will typically produce a hard notch rather than a modest attenuation of motor noise." user="Advanced">
+        <field name="Range">5 50</field>
+        <field name="Units">dB</field>
+        <field name="UnitText">decibel</field>
+      </param>
+      <param humanName="Harmonic Notch Filter harmonics" name="INS_HNTCH_HMNCS" documentation="Bitmask of harmonic frequencies to apply Harmonic Notch Filter to. This option takes effect on the next reboot. A value of 0 disables this filter. The first harmonic refers to the base frequency." user="Advanced">
+        <bitmask>
+          <bit code="0">1st harmonic</bit>
+          <bit code="1">2nd harmonic</bit>
+          <bit code="2">3rd harmonic</bit>
+          <bit code="3">4th harmonic</bit>
+          <bit code="4">5th harmonic</bit>
+          <bit code="5">6th harmonic</bit>
+          <bit code="6">7th harmonic</bit>
+          <bit code="7">8th harmonic</bit>
+          <bit code="8">9th harmonic</bit>
+          <bit code="9">10th harmonic</bit>
+          <bit code="10">11th harmonic</bit>
+          <bit code="11">12th harmonic</bit>
+          <bit code="12">13th harmonic</bit>
+          <bit code="13">14th harmonic</bit>
+          <bit code="14">15th harmonic</bit>
+          <bit code="15">16th harmonic</bit>
+        </bitmask>
+        <field name="Bitmask">0:  1st harmonic, 1:  2nd harmonic, 2:  3rd harmonic, 3:  4th harmonic, 4:  5th harmonic, 5:  6th harmonic, 6:  7th harmonic, 7:  8th harmonic, 8:  9th harmonic, 9:  10th harmonic, 10: 11th harmonic, 11: 12th harmonic, 12: 13th harmonic, 13: 14th harmonic, 14: 15th harmonic, 15: 16th harmonic</field>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="Harmonic Notch Filter reference value" name="INS_HNTCH_REF" documentation="A reference value of zero disables dynamic updates on the Harmonic Notch Filter and a positive value enables dynamic updates on the Harmonic Notch Filter.  For throttle-based scaling, this parameter is the reference value associated with the specified frequency to facilitate frequency scaling of the Harmonic Notch Filter. For RPM and ESC telemetry based tracking, this parameter is set to 1 to enable the Harmonic Notch Filter using the RPM sensor or ESC telemetry set to measure rotor speed.  The sensor data is converted to Hz automatically for use in the Harmonic Notch Filter.  This reference value may also be used to scale the sensor data, if required.  For example, rpm sensor data is required to measure heli motor RPM. Therefore the reference value can be used to scale the RPM sensor to the rotor RPM." user="Advanced">
+        <field name="Range">0.0 1.0</field>
+        <field name="RebootRequired">True</field>
+      </param>
       <param humanName="Harmonic Notch Filter dynamic frequency tracking mode" name="INS_HNTCH_MODE" documentation="Harmonic Notch Filter dynamic frequency tracking mode. Dynamic updates can be throttle, RPM sensor, ESC telemetry or dynamic FFT based. Throttle-based harmonic notch cannot be used on fixed wing only planes. It can for Copters, QuaadPlane(while in VTOL modes), and Rovers." user="Advanced">
         <field name="Range">0 5</field>
         <values>
@@ -1189,6 +1419,18 @@
           <value code="4">Dynamic FFT</value>
           <value code="5">Second RPM Sensor</value>
         </values>
+      </param>
+      <param humanName="Harmonic Notch Filter options" name="INS_HNTCH_OPTS" documentation="Harmonic Notch Filter options. Triple and double-notches can provide deeper attenuation across a wider bandwidth with reduced latency than single notches and are suitable for larger aircraft. Multi-Source attaches a harmonic notch to each detected noise frequency instead of simply being multiples of the base frequency, in the case of FFT it will attach notches to each of three detected noise peaks, in the case of ESC it will attach notches to each of four motor RPM values. Loop rate update changes the notch center frequency at the scheduler loop rate rather than at the default of 200Hz. If both double and triple notches are specified only double notches will take effect." user="Advanced">
+        <bitmask>
+          <bit code="0">Double notch</bit>
+          <bit code="1">Multi-Source</bit>
+          <bit code="2">Update at loop rate</bit>
+          <bit code="3">EnableOnAllIMUs</bit>
+          <bit code="4">Triple notch</bit>
+          <bit code="5">Use min freq on RPM source failure</bit>
+        </bitmask>
+        <field name="Bitmask">0:Double notch,1:Multi-Source,2:Update at loop rate,3:EnableOnAllIMUs,4:Triple notch, 5:Use min freq on RPM source failure</field>
+        <field name="RebootRequired">True</field>
       </param>
       <param humanName="AP_Logger Backend Storage type" name="LOG_BACKEND_TYPE" documentation="Bitmap of what Logger backend types to enable. Block-based logging is available on SITL and boards with dataflash chips. Multiple backends can be selected." user="Standard">
         <bitmask>
@@ -1300,6 +1542,48 @@
           <bit code="2">DroneCAN</bit>
         </bitmask>
         <field name="Bitmask">0:Built-in buzzer, 1:DShot, 2:DroneCAN</field>
+      </param>
+      <param humanName="Position (vertical) controller P gain" name="PSC_POSZ_P" documentation="Position (vertical) controller P gain.  Converts the difference between the desired altitude and actual altitude into a climb or descent rate which is passed to the throttle rate controller" user="Standard">
+        <field name="Range">1.000 3.000</field>
+      </param>
+      <param humanName="Velocity (vertical) controller P gain" name="PSC_VELZ_P" documentation="Velocity (vertical) controller P gain.  Converts the difference between desired vertical speed and actual speed into a desired acceleration that is passed to the throttle acceleration controller" user="Standard">
+        <field name="Range">1.000 8.000</field>
+      </param>
+      <param humanName="Acceleration (vertical) controller P gain" name="PSC_ACCZ_P" documentation="Acceleration (vertical) controller P gain.  Converts the difference between desired vertical acceleration and actual acceleration into a motor output" user="Standard">
+        <field name="Range">0.200 1.500</field>
+        <field name="Increment">0.05</field>
+      </param>
+      <param humanName="Acceleration (vertical) controller I gain" name="PSC_ACCZ_I" documentation="Acceleration (vertical) controller I gain.  Corrects long-term difference in desired vertical acceleration and actual acceleration" user="Standard">
+        <field name="Range">0.000 3.000</field>
+      </param>
+      <param humanName="Acceleration (vertical) controller I gain maximum" name="PSC_ACCZ_IMAX" documentation="Acceleration (vertical) controller I gain maximum.  Constrains the maximum pwm that the I term will generate" user="Standard">
+        <field name="Range">0 1000</field>
+        <field name="Units">d%</field>
+        <field name="UnitText">decipercent</field>
+      </param>
+      <param humanName="Acceleration (vertical) controller D gain" name="PSC_ACCZ_D" documentation="Acceleration (vertical) controller D gain.  Compensates for short-term change in desired vertical acceleration vs actual acceleration" user="Standard">
+        <field name="Range">0.000 0.400</field>
+      </param>
+      <param humanName="Position (horizontal) controller P gain" name="PSC_POSXY_P" documentation="Position controller P gain.  Converts the distance (in the latitude direction) to the target location into a desired speed which is then passed to the loiter latitude rate controller" user="Standard">
+        <field name="Range">0.500 2.000</field>
+      </param>
+      <param humanName="Velocity (horizontal) P gain" name="PSC_VELXY_P" documentation="Velocity (horizontal) P gain.  Converts the difference between desired and actual velocity to a target acceleration" user="Advanced">
+        <field name="Range">0.1 6.0</field>
+        <field name="Increment">0.1</field>
+      </param>
+      <param humanName="Velocity (horizontal) I gain" name="PSC_VELXY_I" documentation="Velocity (horizontal) I gain.  Corrects long-term difference between desired and actual velocity to a target acceleration" user="Advanced">
+        <field name="Range">0.02 1.00</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Velocity (horizontal) D gain" name="PSC_VELXY_D" documentation="Velocity (horizontal) D gain.  Corrects short-term changes in velocity" user="Advanced">
+        <field name="Range">0.00 1.00</field>
+        <field name="Increment">0.001</field>
+      </param>
+      <param humanName="Velocity (horizontal) integrator maximum" name="PSC_VELXY_IMAX" documentation="Velocity (horizontal) integrator maximum.  Constrains the target acceleration that the I gain will output" user="Advanced">
+        <field name="Range">0 4500</field>
+        <field name="Increment">10</field>
+        <field name="Units">cm/s/s</field>
+        <field name="UnitText">centimeters per square second</field>
       </param>
       <param humanName="RC options" name="RC_OPTIONS" documentation="RC input options" user="Advanced">
         <bitmask>
