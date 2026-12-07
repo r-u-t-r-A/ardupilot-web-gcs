@@ -1,0 +1,212 @@
+# CLAUDE.md
+
+Guidance for Claude Code (and people) working in this repository.
+
+## What this is
+
+A browser-based ground control station for **ArduPilot**, in the style of Betaflight
+Configurator. It is a rewrite of Mission Planner (C# / WinForms). Mission Planner lags,
+renders badly under Mono on Linux and doesn't scale on HiDPI screens.
+
+- **Stack:** Vue 3 + TypeScript + Vite + Pinia + vue-i18n, packaged as an installable PWA.
+- **Hardware access:** WebSerial (and later WebUSB) in Chromium browsers. A small WebSocket
+  bridge (`tools/ws-bridge`) serves SITL, UDP/TCP links and browsers without WebSerial.
+- **Desktop:** a Tauri desktop build is planned (it lifts the browser's CORS/serial limits)
+  but not started.
+- **Reference implementation:** Mission Planner's C# source
+  (https://github.com/ArduPilot/MissionPlanner). Many features are deliberate ports of a
+  specific MP file, named in the code comments. When behaviour is unclear, read the MP file
+  first.
+- **Licence:** GPLv3, because logic is ported from Mission Planner.
+- **Scope of v1:** setup/configuration plus enough flight data to verify the setup.
+  Mission planning, sensors and DroneCAN were added on request.
+
+## Commands
+
+```sh
+npm install                 # npm workspaces (no pnpm). Node >= 20.
+npm run dev                 # web app on http://localhost:5173 (use Chrome/Edge for WebSerial)
+npm test                    # Vitest unit/integration tests (packages/*/test)
+npm run typecheck           # tsc for packages + vue-tsc for the app
+npm run build               # production PWA build -> apps/web/dist (static, base './', hash routing)
+npm run e2e                 # Playwright, uses the *system Chrome* (channel: 'chrome'); starts mock + bridge + dev server
+npm run mock -- 5760        # fake ArduCopter on TCP 5760 (like SITL)
+npm run bridge -- --tcp 127.0.0.1:5760          # WebSocket ws://127.0.0.1:8765 <-> TCP
+npm run bridge -- --udp 14550                   # <-> UDP (MAVProxy/SITL --out)
+npm run bridge -- --serial /dev/ttyACM0         # <-> serial port (Linux/macOS); reopens it after reboots
+HW_SERIAL=/dev/ttyACM0 npx playwright test -c playwright.hw.config.ts   # opt-in real-hardware tests
+```
+
+Run a single unit test file with `npx vitest run packages/vehicle/test/params.test.ts`, or a
+single e2e spec with `npx playwright test e2e/plan.spec.ts --project desktop`.
+
+Install with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`: e2e tests use the installed Chrome.
+
+### Generated / derived files (committed; regenerate, don't hand-edit)
+
+| File | Regenerate with |
+|---|---|
+| `packages/mavlink/src/generated/*` | `npm run gen` (TS generator `packages/mavlink/scripts/generate.ts` from `packages/mavlink/definitions/*.xml`) |
+| `packages/flasher/catalog.json`, `boards.json` | `npm run catalog -w @gcs/flasher [-- manifest.json.gz]` (from firmware.ardupilot.org manifest) |
+| `packages/mission/src/mavcmd.json` | `npx tsx packages/mission/scripts/mavcmd.ts /path/to/MissionPlanner/mavcmd.xml` |
+| `packages/dronecan/test/golden.json` | `venv/bin/python packages/dronecan/scripts/golden.py > packages/dronecan/test/golden.json` (venv with `pip install dronecan`) |
+| `packages/vehicle/test/fixtures/initial-params-golden.json` | `python3 packages/vehicle/scripts/initial-params-golden.py /path/to/MissionPlanner > packages/vehicle/test/fixtures/initial-params-golden.json` (needs mono + mcs) |
+| `e2e/fixtures/copter-4.6.0-mock.pdef.xml` | `npx tsx packages/param-meta/scripts/excerpt.ts apm.pdef.xml > e2e/fixtures/copter-4.6.0-mock.pdef.xml` (stable-4.6.0 docs cut to the mock's params) |
+
+## Architecture
+
+Data flows **transport → worker (MAVLink + vehicle logic) → snapshot → Pinia stores → Vue**.
+
+```
+packages/
+  mavlink/     generated message types/enums + streaming v1/v2 parser, serializer, CRC
+  transport/   Transport interface (like MP's ICommsSerial): WebSerial, WebSocket
+  vehicle/     GcsLink (one connection): vehicle state, heartbeat, command queue, params
+               (MAVFTP param.pck + PARAM_REQUEST_LIST fallback), MAVFTP client, calibrations,
+               missions, CAN forwarding, initial-tuning calculator, .param files
+  param-meta/  apm.pdef.xml parser + version-matched doc URLs (autotest.ardupilot.org)
+  flasher/     .apj parser, ArduPilot serial bootloader (port of MP Uploader.cs), firmware catalogue
+  mission/     mission items, command labels (from MP mavcmd.xml), .waypoints/.plan files, geo
+  dronecan/    DroneCAN (UAVCAN v0) bit codec, transfers, node + GCS tools (params, update)
+apps/web/      Vue app: views/, components/, stores/, worker/link.worker.ts, i18n/en.json
+tools/
+  ws-bridge/     WebSocket <-> UDP/TCP/serial relay
+  mock-vehicle/  simulated ArduCopter (+ simulated bootloader, CAN bus, DFU device) for tests and UI work
+e2e/, e2e-hw/    Playwright specs (mock vehicle / real hardware)
+```
+
+Key design rules. Most were learned from bugs; keep them:
+
+- **All MAVLink parsing and vehicle logic runs in the Web Worker** (`apps/web/src/worker/link.worker.ts`).
+  The UI gets at most one state snapshot per animation frame (`LinkSnapshot`). Packages under
+  `packages/` must not touch the DOM: they run in the worker and in Node tests.
+- **Transports live on the main thread** (WebSerial/WebUSB aren't reliably available in
+  workers). Received bytes are transferred to the worker; outgoing bytes come back as
+  `{t:'tx'}` messages. The worker RPC protocol is in `worker/protocol.ts`.
+- **Store snapshots in `shallowRef`, never deep `ref`.** Snapshots are replaced wholesale.
+  Anything sent to the worker with `postMessage` must be a plain object: Vue reactive proxies
+  can't be structured-cloned. This bug happened once, with DroneCAN parameter edits.
+- **Don't deep-watch the vehicle snapshot.** It is a new object every frame. Watch a
+  value-compared key instead (e.g. a `JSON.stringify` computed). The plan map once rebuilt
+  every marker 60×/s and broke dragging this way.
+- **Parameter writes are staged** in `useParamsStore().pending` and written by the shared
+  pending bar (`components/setup/PendingBar.vue`). Each write is verified by the echoed
+  PARAM_VALUE (`ParamManager.set`). Setup and tuning screens use `ParamCell` / `ParamList`,
+  which stage into that store.
+- **Be vehicle-aware by checking which parameters exist, not version numbers.** Names change
+  between ArduPilot versions (e.g. 4.7: `ATC_ACC_*_MAX`, `RNGFND1_MIN/MAX` in metres,
+  `PSC_D_ACC_*`, `MAV_SYSID`). `ParamList` silently skips names the vehicle lacks, so pass
+  every known variant.
+- **ArduPilot hides parameter groups until enabled and rebooted** (e.g. `BATT_MONITOR=0`
+  hides `BATT_*`, `ARSPD_ENABLE=0` hides `ARSPD_TYPE`). Screens must show the gate
+  parameter and explain enable → write → reboot → refresh.
+- **UI strings go in `apps/web/src/i18n/en.json`** (English only for now). Size everything in
+  `rem` so OS/browser scaling works; e2e tests run at 1× and 2× device scale.
+- **Safety:** arming asks for confirmation (force arm is a separate opt-in). Motor test and
+  ESC calibration require a "propellers removed" checkbox. Disarm is immediate. Flashing
+  refuses firmware for a different board before erasing anything.
+
+## Testing conventions
+
+- **Unit/integration (Vitest):** most logic is tested end to end against `tools/mock-vehicle`
+  (`SimVehicle`), wired to `GcsLink` through `queueMicrotask` "wires". Lossy links are
+  simulated with the mock's `drop*Every` options.
+- **Golden vectors from reference implementations** guard protocols and formulas:
+  - MAVLink CRC_EXTRA/lengths were cross-checked against MP's `Mavlink.cs`;
+  - DroneCAN frames come from pydronecan;
+  - the initial tuning calculator is checked against MP's own C# compiled with Mono;
+  - `.waypoints` files must round-trip byte-identical to MP's output.
+- **E2E (Playwright):** `e2e/helpers.ts` stubs the network (param docs from the fixture,
+  blank map tiles). `otherGcsSetsParams()` plays a second GCS writing parameters through the
+  bridge.
+  - **All specs share one mock vehicle through the bridge** (`workers: 1`). A spec that changes
+    vehicle state must restore it in `afterEach`, and tests must not assume another test's
+    leftovers.
+  - Specs run in two projects (desktop and hidpi) against the same vehicle, so make edits
+    relative to the current state (e.g. flip a checkbox rather than "check").
+  - The firmware spec reboots the mock, which resets it to defaults.
+- **Real hardware (`e2e-hw/`, opt-in):** must stay **read-only**: never arm, change mode,
+  calibrate or spin motors. The single exception is writing `DISARM_DELAY` + 1 and
+  restoring it.
+  - Make sure no browser tab holds the serial port first (`fuser /dev/ttyACM0`).
+  - A slow telemetry radio link (about 2 KB/s) makes parameter loads take about 10 s, and
+    links can drop briefly.
+  - Never call `innerText()` on an optional element without checking `count()` first: it
+    waits for the element until the test times out.
+- Before pushing, run `npm test`, `npm run typecheck`, `npm run e2e` and `npm run build`
+  locally. CI (`.github/workflows/ci.yml`) runs the same steps.
+
+## Status: what exists
+
+- **Link:** MAVLink v1/v2 with resync; connection bar with WebSerial port picker and
+  auto-reconnect; WebSocket link; link-lost detection.
+- **Overview:** vehicle and firmware, board name (boot banner, else board id via `boards.json`),
+  state, attitude, GPS, battery, unhealthy sensors with names, messages.
+- **Parameters:** MAVFTP `@PARAM/param.pck?withdefaults=1`, with `PARAM_REQUEST_LIST`
+  fallback and re-requests of missing values.
+  - Docs matched to the firmware version, cached with the Cache API.
+  - Virtualised editor: dropdowns for strict value lists, suggestions where values are only
+    hints, bitmask dialog, range warnings, verified writes, reboot prompt.
+  - `.param` save, and load with a compare dialog (MP/MAVProxy/QGC formats).
+- **Flight Data:** canvas HUD (device-pixel sharp), MapLibre map (Esri satellite / OSM, tiles
+  cached by the service worker), arm/disarm and mode, pre-arm status with "check now", quick
+  values (EKF/vibration thresholds), RC/servo bars labelled from parameters.
+- **Setup:** frame and board orientation, accelerometer (6-position + level), compass
+  (onboard calibration, device ids decoded), radio calibration, servo outputs, flight modes,
+  failsafes, battery (with a calibration helper), serial ports, rangefinder, airspeed, optical
+  flow, ESC calibration, motor test. The step list shows what still needs doing.
+- **Tuning:** MP's initial parameter calculator (exact port), basic sliders, extended PIDs
+  with "lock pitch to roll". Multicopter and QuadPlane only.
+- **Plan:** map editing (click to add, drag to move), mission table with per-command labels,
+  read/write over the mission protocol, `.waypoints` read/write, `.plan` import.
+- **Firmware:** ArduPilot serial bootloader flashing (reboot into bootloader, identify, erase,
+  program, CRC verify, reboot), board detection, catalogue of 440 boards with download links.
+- **DroneCAN:** via MAVLink CAN forwarding. Node list, node parameters (write/save/restart),
+  firmware update by serving `file.Read`, node log messages.
+
+## Status: what's missing (roughly by priority)
+
+- **STM32 DFU over WebUSB** (first install on boards without an ArduPilot bootloader, using
+  `_with_bl.hex`). Work in progress: Intel HEX + DfuSe protocol + simulated device.
+- **ESP32 flashing** (Espressif ROM serial bootloader / esptool protocol). Requested; the
+  flasher must support both STM32 and ESP32.
+- **Flight logs:** DataFlash log download over MAVLink (`LOG_REQUEST_LIST/DATA`) and review
+  (port MP `DFLog.cs`), tlog record/replay.
+- **Planning extras:** geofence and rally editing (the protocol client already supports
+  mission types 1 and 2), survey/grid, terrain-height checks, mission shown on the Flight
+  Data map.
+- **Tauri desktop build:** native serial/UDP/TCP, direct firmware downloads (no CORS).
+- **Other MP screens not ported:** OSD, gimbal/mount, ADS-B, RTK/GPS inject (NTRIP),
+  SiK radio configuration, joystick, MAVLink inspector/terminal, MAVFTP file browser,
+  CubeID, compass-motor calibration, FFT setup, helicopter setup, antenna tracker, plane and
+  rover tuning screens, user-defined parameter lists.
+- **Protocol features:** MAVLink 2 signing (signed frames are accepted, but signatures are not
+  verified or produced), external-flash (`extf`) images, DroneCAN over CAN FD and SLCAN,
+  DroneCAN dynamic node allocation, multiple vehicles on one link.
+- **Translations** (keys exist; only `en.json`).
+
+## Known limitations
+
+- **WebSerial/WebUSB only work in Chromium browsers** (Chrome, Edge, Opera). Firefox and
+  Safari can only connect through `ws-bridge`.
+- **firmware.ardupilot.org sends no CORS headers**, so the browser cannot download firmware or
+  the manifest. The Firmware screen shows the exact download link and the user opens the file.
+  The catalogue is a build-time snapshot, but the "stable/beta/latest" URLs always point to
+  the current builds.
+- **Parameter docs are version-matched only for official releases** (`versioned/<Vehicle>/stable-x.y.z`).
+  Beta/dev firmware falls back to master docs, where renamed parameters show without
+  descriptions.
+- **Slow telemetry radios:** parameter loads over MAVFTP take about 10 s at 2 KB/s. DroneCAN
+  forwarding needs the autopilot's USB, since a radio link is far too slow.
+- **The autopilot's own DroneCAN node** can't answer GetNodeInfo through MAVLink forwarding, so
+  it shows "no reply".
+- **Real-hardware coverage:** tested read-only against ArduCopter 4.7.1 (Here4FC) over a serial
+  radio link: connect, parameters (write + restore of one parameter), flight data, setup
+  pages, tuning calculator, firmware detection, DroneCAN listing, mission read.
+  **Not yet exercised on real hardware:** flashing, calibrations, motor test, ESC calibration,
+  mission upload, DroneCAN parameter writes and updates, live sensor readings. These are
+  covered only by the simulators.
+- **Bundle size:** MapLibre adds about 285 KB gzipped (lazy-loaded with the map screens). The
+  firmware catalogue is about 185 KB gzipped (loaded only on Firmware/DroneCAN).
+- **Map tiles** (Esri World Imagery, OpenStreetMap) are cached as viewed only. Bulk
+  "download area for offline" is deliberately absent (the OSM tile policy forbids it).
