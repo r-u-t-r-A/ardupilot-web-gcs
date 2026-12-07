@@ -115,5 +115,8 @@ export const useLinkStore = defineStore('link', () => {
     });
   }
 
-  return { connection, error, transportLabel, snapshot, vehicle, texts, connect, disconnect, call };
+  /** The open transport (the flasher needs to know which port/URL to come back to). */
+  const currentTransport = () => transport;
+
+  return { connection, error, transportLabel, snapshot, vehicle, texts, connect, disconnect, call, currentTransport };
 });

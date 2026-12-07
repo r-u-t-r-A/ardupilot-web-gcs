@@ -22,6 +22,7 @@ export interface LinkApi {
   setStreamRate(stream: number, hz: number): void;
   /** Re-read named parameters from the vehicle (replies arrive as 'changed' events). */
   readParams(names: string[]): void;
+  rebootToBootloader(): void;
 }
 export type LinkMethod = keyof LinkApi;
 

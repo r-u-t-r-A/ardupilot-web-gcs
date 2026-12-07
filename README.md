@@ -48,7 +48,19 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Motor test, which requires confirming that the propellers are off.
   - Every form stages its changes in the shared write-with-read-back flow.
 
-Next: firmware flashing (phase 5), Tauri (6).
+- **Phase 5 (in progress):** firmware flashing through the ArduPilot bootloader.
+  - The board is detected from its bootloader board id, and the boot banner tells apart builds that
+    share an id.
+  - A bundled catalogue of 440 boards and every .apj build, generated from the 92 MB manifest
+    with `npm run catalog -w @gcs/flasher`.
+  - The app reboots the board into its bootloader, then identifies, erases, programs, verifies by
+    CRC and reboots. It refuses firmware made for a different board before erasing anything.
+  - Flashing works over WebSerial, or through ws-bridge, which reopens the serial port after reboots.
+  - Not yet: automatic download (firmware.ardupilot.org sends no CORS headers, so it's
+    download-then-open in the browser; the Tauri app will fetch directly), STM32 DFU over WebUSB
+    for boards without a bootloader, and external-flash images.
+
+Next: DFU, then the Tauri desktop app (phase 6).
 
 ## Quick start
 
@@ -89,9 +101,10 @@ log out and back in.
 | `packages/transport` | `Transport` interface (like MP's `ICommsSerial`): WebSerial, WebSocket |
 | `packages/vehicle` | `GcsLink`: vehicle state, heartbeat, commands, parameters, MAVFTP client, `.param` files. No DOM; runs in the worker and in Node tests |
 | `packages/param-meta` | `apm.pdef.xml` parser and documentation URLs |
+| `packages/flasher` | .apj parser, bootloader protocol (port of Mission Planner's Uploader.cs), firmware catalogue |
 | `apps/web` | Vue 3 + Pinia + vue-i18n + PWA |
 | `tools/ws-bridge` | UDP/TCP ↔ WebSocket relay |
-| `tools/mock-vehicle` | Fake ArduCopter (about 1000 params, MAVFTP server, optional packet loss), used by tests and for UI work |
+| `tools/mock-vehicle` | Fake ArduCopter (about 1000 params, MAVFTP, calibrations, motor test, packet loss options) that can reboot into a simulated ArduPilot bootloader, used by tests and for UI work |
 
 ### Why it stays responsive
 

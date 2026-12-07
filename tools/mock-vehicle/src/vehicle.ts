@@ -25,6 +25,8 @@ export interface SimVehicleOptions {
   accelCalFail?: boolean;
   /** Milliseconds per 1% of compass calibration progress (default 30). */
   magCalMsPerPct?: number;
+  /** PREFLIGHT_REBOOT_SHUTDOWN: param1 = 1 reboot, 3 reboot into the bootloader. */
+  onReboot?(toBootloader: boolean): void;
 }
 
 const ACCEL_PROMPTS: Record<number, string> = {
@@ -81,6 +83,7 @@ export class SimVehicle {
     if (Date.now() - this.lastBanner < 500) return; // one GCS connecting sends several stream requests at once
     this.lastBanner = Date.now();
     this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'ArduCopter V4.6.0 (mock)');
+    this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Here4FC 00330039 31335108 34343730'); // board name + serial, as ArduPilot sends
     this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Frame: QUAD/X');
   }
 
@@ -219,6 +222,13 @@ export class SimVehicle {
           : undefined;
         return;
       }
+      case MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN:
+        if (this.armed) return this.ack(c.command, MAV_RESULT.MAV_RESULT_DENIED);
+        if (c.param1 !== 1 && c.param1 !== 3) return this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.stop();
+        setTimeout(() => this.opts.onReboot?.(c.param1 === 3), 50);
+        return;
       case MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.reportPrearm();
@@ -237,7 +247,7 @@ export class SimVehicle {
         this.send('AUTOPILOT_VERSION', {
           flight_sw_version: (4 << 24) | (6 << 16) | (0 << 8) | 255,
           flight_custom_version: new TextEncoder().encode('abcdef12'),
-          board_version: 140 << 16,
+          board_version: 1043 << 16, // bootloader board id in the upper 16 bits (1043 = Here4FC)
           vendor_id: 0x1209,
           product_id: 0x5741,
           capabilities: this.opts.noFtp ? 0xfbefn & ~BigInt(MAV_PROTOCOL_CAPABILITY.MAV_PROTOCOL_CAPABILITY_FTP) : 0xfbefn,

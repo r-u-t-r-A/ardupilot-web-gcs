@@ -46,6 +46,7 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   cancelCompass: () => link.cal.cancelCompass(),
   motorTest: (motor: number, pct: number, s: number, count?: number) => link.cal.motorTest(motor, pct, s, count),
   readParams: async (names: string[]) => link.params.requestRead(names),
+  rebootToBootloader: () => link.rebootToBootloader(),
   setStreamRate: async (stream: number, hz: number) => link.requestStreams({ [stream]: hz }),
 };
 

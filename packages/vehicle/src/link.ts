@@ -413,6 +413,14 @@ export class GcsLink {
     return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0]);
   }
 
+  /**
+   * Reboot into the bootloader for flashing (PREFLIGHT_REBOOT_SHUTDOWN param1 = 3). The
+   * autopilot may reboot before its ACK gets out, so a missing ACK is not an error.
+   */
+  async rebootToBootloader(): Promise<void> {
+    await this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [3], { retries: 0, timeoutMs: 700 }).catch(() => undefined);
+  }
+
   /** Ask the autopilot to run its pre-arm checks now; failures arrive as "PreArm:" STATUSTEXTs. */
   runPrearmChecks(): Promise<MAV_RESULT> {
     return this.command(MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS, [], { retries: 1 });

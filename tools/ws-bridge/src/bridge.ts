@@ -39,21 +39,30 @@ let toVehicle: (data: Uint8Array) => void = () => undefined;
 
 if (serial) {
   // Raw 8N1, no echo, no flow control. USB CDC ignores the baud rate; USB-UART adapters need it.
+  // The port disappears when the autopilot reboots (e.g. into its bootloader to be flashed):
+  // keep retrying so the browser's WebSocket survives the reboot.
   const flag = process.platform === 'darwin' ? '-f' : '-F';
-  execFileSync('stty', [flag, serial, String(baud), 'raw', '-echo', '-echoe', '-echok', '-ixon', '-ixoff', '-crtscts', 'clocal', 'cread', 'cs8', '-cstopb', '-parenb']);
-  const fd = openSync(serial, 'r+');
-  createReadStream('', { fd, highWaterMark: 4096 })
-    .on('data', (d) => toClients(d as Buffer))
-    .on('error', (e) => {
-      console.log(`serial error: ${e.message}`);
-      process.exit(1);
-    })
-    .on('end', () => {
-      console.log('serial port closed');
-      process.exit(1);
-    });
-  toVehicle = (d) => write(fd, d, (e) => e && console.log(`serial write error: ${e.message}`));
-  console.log(`serial ${serial} @ ${baud}`);
+  let fd: number | undefined;
+  const open = () => {
+    try {
+      execFileSync('stty', [flag, serial, String(baud), 'raw', '-echo', '-echoe', '-echok', '-ixon', '-ixoff', '-crtscts', 'clocal', 'cread', 'cs8', '-cstopb', '-parenb'], { stdio: 'ignore' });
+      const f = openSync(serial, 'r+');
+      fd = f;
+      console.log(`serial ${serial} @ ${baud}`);
+      createReadStream('', { fd: f, highWaterMark: 4096 })
+        .on('data', (d) => toClients(d as Buffer))
+        .on('error', () => undefined)
+        .on('close', () => {
+          if (fd === f) fd = undefined;
+          console.log('serial port closed; waiting for it to come back');
+          setTimeout(open, 300);
+        });
+    } catch {
+      setTimeout(open, 300); // not there yet
+    }
+  };
+  open();
+  toVehicle = (d) => fd !== undefined && write(fd, d, () => undefined);
 } else if (tcp) {
   const [host, port] = tcp.split(':');
   const connect = () => {

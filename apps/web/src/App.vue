@@ -5,13 +5,12 @@ import StatusBar from './components/StatusBar.vue';
 
 const serialOk = isWebSerialSupported();
 const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
-// Later phases plug in here; shown disabled so the layout is final from day one.
 const nav = [
   { key: 'overview', to: '/' },
   { key: 'setup', to: '/setup' },
   { key: 'parameters', to: '/parameters' },
   { key: 'flightData', to: '/flight' },
-  { key: 'firmware' },
+  { key: 'firmware', to: '/firmware' },
 ] as const;
 </script>
 
@@ -26,10 +25,15 @@ const nav = [
   <div v-if="!serialOk" class="banner">{{ $t('browser.noSerial') }}</div>
   <div class="body">
     <nav>
-      <template v-for="n in nav" :key="n.key">
-        <RouterLink v-if="'to' in n" :to="n.to" class="nav-item" :class="{ 'router-link-exact-active': n.to !== '/' && $route.path.startsWith(n.to) }">{{ $t(`nav.${n.key}`) }}</RouterLink>
-        <span v-else class="nav-item disabled" :title="$t('nav.comingSoon')">{{ $t(`nav.${n.key}`) }}</span>
-      </template>
+      <RouterLink
+        v-for="n in nav"
+        :key="n.key"
+        :to="n.to"
+        class="nav-item"
+        :class="{ 'router-link-exact-active': n.to !== '/' && $route.path.startsWith(n.to) }"
+      >
+        {{ $t(`nav.${n.key}`) }}
+      </RouterLink>
     </nav>
     <main>
       <RouterView />
@@ -92,10 +96,6 @@ nav {
 .nav-item.router-link-exact-active {
   background: var(--accent-bg);
   color: var(--accent);
-}
-.nav-item.disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 main {
   flex: 1;

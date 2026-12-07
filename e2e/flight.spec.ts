@@ -17,9 +17,10 @@ const hudPixel = (page: Page, fx: number, fy: number) =>
 test('HUD, map, quick values, RC and servo bars', async ({ page }, info) => {
   await openFlightData(page);
 
-  // HUD drew sky at the top and ground at the bottom (roll/pitch stay within ±15°)
-  const sky = await hudPixel(page, 0.5, 0.25);
-  const ground = await hudPixel(page, 0.5, 0.8);
+  // HUD drew sky at the top and ground at the bottom. Sampled at x = 15%: clear of the pitch
+  // ladder, roll arc and speed box for any attitude the mock reaches (roll ±14°, pitch ±9°).
+  const sky = await hudPixel(page, 0.15, 0.2);
+  const ground = await hudPixel(page, 0.15, 0.85);
   expect(sky[2]).toBeGreaterThan(sky[0]); // blue
   expect(ground[0]).toBeGreaterThan(ground[2]); // brown
   // Drawn at device resolution (sharp on HiDPI)
