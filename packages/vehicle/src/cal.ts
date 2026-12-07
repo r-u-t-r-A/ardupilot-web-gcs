@@ -137,6 +137,14 @@ export class CalibrationManager {
     return this.link.command(MAV_CMD.MAV_CMD_PREFLIGHT_CALIBRATION, [0, 0, 0, 0, 2, 0, 0], { timeoutMs: 3000 });
   }
 
+  /**
+   * Ground pressure calibration (PREFLIGHT_CALIBRATION param3 = 1). ArduPilot also zeroes the
+   * airspeed sensor offset with it: cover the pitot tube from wind first.
+   */
+  baroAirspeedCal(): Promise<MAV_RESULT> {
+    return this.link.command(MAV_CMD.MAV_CMD_PREFLIGHT_CALIBRATION, [0, 0, 1, 0, 0, 0, 0], { timeoutMs: 5000, retries: 1 });
+  }
+
   // ---- compass --------------------------------------------------------------------
 
   /** Onboard compass calibration of all compasses, retrying on failure, saving on success. */

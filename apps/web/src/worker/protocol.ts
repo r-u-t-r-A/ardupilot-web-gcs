@@ -24,6 +24,7 @@ export interface LinkApi {
   confirmAccelPosition(): void;
   resetAccel(): void;
   levelCal(): number;
+  baroAirspeedCal(): number;
   startCompass(): number;
   acceptCompass(): number;
   cancelCompass(): number;

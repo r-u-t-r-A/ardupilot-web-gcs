@@ -27,6 +27,8 @@ export function useSetupSteps() {
     const compassZero = ['X', 'Y', 'Z'].every((a) => v(`COMPASS_OFS_${a}`) === 0);
     const radioDefault = [1, 2, 3, 4].every((n) => v(`RC${n}_MIN`) === 1100 && v(`RC${n}_MAX`) === 1900);
     const isMulti = fw === 'copter' || (fw === 'plane' && !!v('Q_ENABLE'));
+    const rangefinders = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'A'].map((n) => `RNGFND${n}_TYPE`).filter(has);
+    const sensor = (present: boolean, enabled: boolean): StepStatus => (!present ? 'na' : enabled ? 'ok' : '');
     return [
       { key: 'frame', status: !frameParam ? 'na' : v(frameParam) === 0 ? 'todo' : 'ok' },
       { key: 'accel', status: !has('INS_ACCOFFS_X') ? '' : accelZero ? 'todo' : 'ok' },
@@ -37,6 +39,9 @@ export function useSetupSteps() {
       { key: 'failsafe', status: '' },
       { key: 'battery', status: !has('BATT_MONITOR') ? '' : v('BATT_MONITOR') === 0 ? 'warn' : 'ok' },
       { key: 'serial', status: '' },
+      { key: 'rangefinder', status: sensor(rangefinders.length > 0, rangefinders.some((n) => v(n))) },
+      { key: 'airspeed', status: sensor(has('ARSPD_TYPE') || has('ARSPD_ENABLE'), !!v('ARSPD_TYPE') && v('ARSPD_ENABLE') !== 0) },
+      { key: 'flow', status: sensor(has('FLOW_TYPE'), !!v('FLOW_TYPE')) },
       { key: 'esc', status: isMulti ? '' : 'na' },
       { key: 'motors', status: isMulti ? '' : 'na' },
     ];

@@ -558,6 +558,83 @@
         </bitmask>
         <field name="Bitmask">0:Disable prearm display,1:Do not send status text on state change</field>
       </param>
+      <param humanName="Airspeed Enable" name="ARSPD_ENABLE" documentation="Enable airspeed sensor support" user="Standard">
+        <values>
+          <value code="0">Disable</value>
+          <value code="1">Enable</value>
+        </values>
+      </param>
+      <param humanName="Airspeed type" name="ARSPD_TYPE" documentation="Type of airspeed sensor" user="Standard">
+        <values>
+          <value code="0">None</value>
+          <value code="1">I2C-MS4525D0</value>
+          <value code="2">Analog</value>
+          <value code="3">I2C-MS5525</value>
+          <value code="4">I2C-MS5525 (0x76)</value>
+          <value code="5">I2C-MS5525 (0x77)</value>
+          <value code="6">I2C-SDP3X</value>
+          <value code="7">I2C-DLVR-5in</value>
+          <value code="8">DroneCAN</value>
+          <value code="9">I2C-DLVR-10in</value>
+          <value code="10">I2C-DLVR-20in</value>
+          <value code="11">I2C-DLVR-30in</value>
+          <value code="12">I2C-DLVR-60in</value>
+          <value code="13">NMEA water speed</value>
+          <value code="14">MSP</value>
+          <value code="15">ASP5033</value>
+          <value code="16">ExternalAHRS</value>
+          <value code="100">SITL</value>
+        </values>
+      </param>
+      <param humanName="Airspeed use" name="ARSPD_USE" documentation="This parameter is not used by this vehicle. Always set to 0." user="Standard">
+        <values>
+          <value code="0">DoNotUse</value>
+          <value code="1">Use</value>
+          <value code="2">UseWhenZeroThrottle</value>
+        </values>
+      </param>
+      <param humanName="Airspeed offset" name="ARSPD_OFFSET" documentation="Airspeed calibration offset" user="Advanced">
+        <field name="Increment">0.1</field>
+      </param>
+      <param humanName="Airspeed ratio" name="ARSPD_RATIO" documentation="Calibrates pitot tube pressure to velocity. Increasing this value will indicate a higher airspeed at any given dynamic pressure." user="Advanced">
+        <field name="Increment">0.1</field>
+      </param>
+      <param humanName="Airspeed pin" name="ARSPD_PIN" documentation="The pin number that the airspeed sensor is connected to for analog sensors. Values for some autopilots are given as examples. Search wiki for &quot;Analog pins&quot;." user="Advanced">
+        <values>
+          <value code="-1">Disabled</value>
+          <value code="2">Pixhawk/Pixracer/Navio2/Pixhawk2_PM1</value>
+          <value code="5">Navigator</value>
+          <value code="13">Pixhawk2_PM2/CubeOrange_PM2</value>
+          <value code="14">CubeOrange</value>
+          <value code="16">Durandal</value>
+          <value code="100">PX4-v1</value>
+        </values>
+      </param>
+      <param humanName="This parameter and function is not used by this vehicle. Always set to 0." name="ARSPD_AUTOCAL" documentation="Enables automatic adjustment of airspeed ratio during a calibration flight based on estimation of ground speed and true airspeed. New ratio saved every 2 minutes if change is &gt; 5%. Should not be left enabled." user="Advanced">
+</param>
+      <param humanName="Control pitot tube order" name="ARSPD_TUBE_ORDR" documentation="This parameter allows you to control whether the order in which the tubes are attached to your pitot tube matters. If you set this to 0 then the first (often the top) connector on the sensor needs to be the stagnation pressure (the pressure at the tip of the pitot tube). If set to 1 then the second (often the bottom) connector needs to be the stagnation pressure. If set to 2 (the default) then the airspeed driver will accept either order. The reason you may wish to specify the order is it will allow your airspeed sensor to detect if the aircraft is receiving excessive pressure on the static port compared to the stagnation port such as during a stall, which would otherwise be seen as a positive airspeed." user="Advanced">
+        <values>
+          <value code="0">Normal</value>
+          <value code="1">Swapped</value>
+          <value code="2">Auto Detect</value>
+        </values>
+      </param>
+      <param humanName="Skip airspeed offset calibration on startup" name="ARSPD_SKIP_CAL" documentation="This parameter allows you to skip airspeed offset calibration on startup, instead using the offset from the last calibration. This may be desirable if the offset variance between flights for your sensor is low and you want to avoid having to cover the pitot tube on each boot." user="Advanced">
+        <values>
+          <value code="0">Disable</value>
+          <value code="1">Enable</value>
+        </values>
+      </param>
+      <param humanName="The PSI range of the device" name="ARSPD_PSI_RANGE" documentation="This parameter allows you to set the PSI (pounds per square inch) range for your sensor. You should not change this unless you examine the datasheet for your device" user="Advanced">
+</param>
+      <param humanName="Airspeed I2C bus" name="ARSPD_BUS" documentation="Bus number of the I2C bus where the airspeed sensor is connected. May not correspond to board's I2C bus number labels. Retry another bus and reboot if airspeed sensor fails to initialize." user="Advanced">
+        <values>
+          <value code="0">Bus0</value>
+          <value code="1">Bus1</value>
+          <value code="2">Bus2</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
       <param humanName="Acceleration Max for Yaw" name="ATC_ACCEL_Y_MAX" documentation="Maximum acceleration in yaw axis" user="Advanced">
         <field name="Units">cdeg/s/s</field>
         <field name="UnitText">centidegrees per square second</field>
@@ -1228,6 +1305,42 @@
         <field name="Bitmask">0:FirstIMU,1:SecondIMU,2:ThirdIMU,3:FourthIMU,4:FifthIMU,5:SixthIMU</field>
         <field name="RebootRequired">True</field>
       </param>
+      <param humanName="Position Horizontal Source (Primary)" name="EK3_SRC1_POSXY" documentation="Position Horizontal Source (Primary)" user="Advanced">
+        <values>
+          <value code="0">None</value>
+          <value code="3">GPS</value>
+          <value code="4">Beacon</value>
+          <value code="6">ExternalNav</value>
+        </values>
+      </param>
+      <param humanName="Velocity Horizontal Source" name="EK3_SRC1_VELXY" documentation="Velocity Horizontal Source" user="Advanced">
+        <values>
+          <value code="0">None</value>
+          <value code="3">GPS</value>
+          <value code="4">Beacon</value>
+          <value code="5">OpticalFlow</value>
+          <value code="6">ExternalNav</value>
+          <value code="7">WheelEncoder</value>
+        </values>
+      </param>
+      <param humanName="Position Vertical Source" name="EK3_SRC1_POSZ" documentation="Position Vertical Source" user="Advanced">
+        <values>
+          <value code="0">None</value>
+          <value code="1">Baro</value>
+          <value code="2">RangeFinder</value>
+          <value code="3">GPS</value>
+          <value code="4">Beacon</value>
+          <value code="6">ExternalNav</value>
+        </values>
+      </param>
+      <param humanName="Velocity Vertical Source" name="EK3_SRC1_VELZ" documentation="Velocity Vertical Source" user="Advanced">
+        <values>
+          <value code="0">None</value>
+          <value code="3">GPS</value>
+          <value code="4">Beacon</value>
+          <value code="6">ExternalNav</value>
+        </values>
+      </param>
       <param humanName="Fence enable/disable" name="FENCE_ENABLE" documentation="Allows you to enable (1) or disable (0) the fence functionality. Fences can still be enabled and disabled via mavlink or an RC option, but these changes are not persisted." user="Standard">
         <values>
           <value code="0">Disabled</value>
@@ -1263,6 +1376,61 @@
         <field name="Units">m</field>
         <field name="UnitText">meters</field>
         <field name="Range">30 10000</field>
+      </param>
+      <param humanName="Optical flow sensor type" name="FLOW_TYPE" documentation="Optical flow sensor type" user="Standard">
+        <values>
+          <value code="0">None</value>
+          <value code="3">Bebop</value>
+          <value code="4">CXOF</value>
+          <value code="6">DroneCAN</value>
+          <value code="5">MAVLink</value>
+          <value code="7">MSP</value>
+          <value code="1">PX4Flow</value>
+          <value code="2">Pixart</value>
+          <value code="8">UPFLOW</value>
+        </values>
+        <field name="RebootRequired">True</field>
+      </param>
+      <param humanName="X axis optical flow scale factor correction" name="FLOW_FXSCALER" documentation="This sets the parts per thousand scale factor correction applied to the flow sensor X axis optical rate. It can be used to correct for variations in effective focal length. Each positive increment of 1 increases the scale factor applied to the X axis optical flow reading by 0.1%. Negative values reduce the scale factor." user="Standard">
+        <field name="Range">-800 +800</field>
+        <field name="Increment">1</field>
+      </param>
+      <param humanName="Y axis optical flow scale factor correction" name="FLOW_FYSCALER" documentation="This sets the parts per thousand scale factor correction applied to the flow sensor Y axis optical rate. It can be used to correct for variations in effective focal length. Each positive increment of 1 increases the scale factor applied to the Y axis optical flow reading by 0.1%. Negative values reduce the scale factor." user="Standard">
+        <field name="Range">-800 +800</field>
+        <field name="Increment">1</field>
+      </param>
+      <param humanName="Flow sensor yaw alignment" name="FLOW_ORIENT_YAW" documentation="Specifies the number of centi-degrees that the flow sensor is yawed relative to the vehicle. A sensor with its X-axis pointing to the right of the vehicle X axis has a positive yaw angle." user="Standard">
+        <field name="Units">cdeg</field>
+        <field name="UnitText">centidegrees</field>
+        <field name="Range">-17999 +18000</field>
+        <field name="Increment">10</field>
+      </param>
+      <param humanName=" X position offset" name="FLOW_POS_X" documentation="X position of the optical flow sensor focal point in body frame. Positive X is forward of the origin." user="Advanced">
+        <field name="Units">m</field>
+        <field name="UnitText">meters</field>
+        <field name="Range">-5 5</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Y position offset" name="FLOW_POS_Y" documentation="Y position of the optical flow sensor focal point in body frame. Positive Y is to the right of the origin." user="Advanced">
+        <field name="Units">m</field>
+        <field name="UnitText">meters</field>
+        <field name="Range">-5 5</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Z position offset" name="FLOW_POS_Z" documentation="Z position of the optical flow sensor focal point in body frame. Positive Z is down from the origin." user="Advanced">
+        <field name="Units">m</field>
+        <field name="UnitText">meters</field>
+        <field name="Range">-5 5</field>
+        <field name="Increment">0.01</field>
+      </param>
+      <param humanName="Address on the bus" name="FLOW_ADDR" documentation="This is used to select between multiple possible I2C addresses for some sensor types. For PX4Flow you can choose 0 to 7 for the 8 possible addresses on the I2C bus." user="Advanced">
+        <field name="Range">0 127</field>
+      </param>
+      <param humanName="Height override of sensor above ground" name="FLOW_HGT_OVR" documentation="This is used in rover vehicles, where the sensor is a fixed height above the ground" user="Advanced">
+        <field name="Units">m</field>
+        <field name="UnitText">meters</field>
+        <field name="Range">0 2</field>
+        <field name="Increment">0.01</field>
       </param>
       <param humanName="Automatic GPS configuration" name="GPS_AUTO_CONFIG" documentation="Controls if the autopilot should automatically configure the GPS based on the parameters and default settings" user="Advanced">
         <values>

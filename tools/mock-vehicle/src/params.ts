@@ -158,6 +158,12 @@ export function copterParams(): MockParam[] {
     ['PSC_POSXY_P', 1, F], ['PSC_VELXY_P', 2, F], ['PSC_VELXY_I', 1, F], ['PSC_VELXY_D', 0.5, F], ['PSC_VELXY_IMAX', 1000, F],
     ['INS_HNTCH_ATT', 40, F], ['INS_HNTCH_REF', 0, F], ['INS_HNTCH_OPTS', 0, I16], ['INS_HNTCH_HMNCS', 3, I8],
     ['TUNE', 0, I8], ['TUNE_MIN', 0, F], ['TUNE_MAX', 0, F],
+    // Airspeed and optical flow (disabled, as on a fresh copter)
+    ['ARSPD_ENABLE', 1, I8], ['ARSPD_TYPE', 0, I8], ['ARSPD_USE', 0, I8], ['ARSPD_PIN', 15, I8], ['ARSPD_BUS', 1, I8], ['ARSPD_RATIO', 1.9936, F],
+    ['ARSPD_OFFSET', 0, F], ['ARSPD_AUTOCAL', 0, I8], ['ARSPD_TUBE_ORDR', 2, I8], ['ARSPD_SKIP_CAL', 0, I8], ['ARSPD_PSI_RANGE', 1, F],
+    ['FLOW_TYPE', 0, I8], ['FLOW_FXSCALER', 0, I16], ['FLOW_FYSCALER', 0, I16], ['FLOW_ORIENT_YAW', 0, I16],
+    ['FLOW_POS_X', 0, F], ['FLOW_POS_Y', 0, F], ['FLOW_POS_Z', 0, F], ['FLOW_ADDR', 0, I8], ['FLOW_HGT_OVR', 0, F],
+    ['EK3_SRC1_POSXY', 3, I8], ['EK3_SRC1_VELXY', 3, I8], ['EK3_SRC1_POSZ', 1, I8], ['EK3_SRC1_VELZ', 3, I8],
     ['CAN_P1_DRIVER', 1, I8, 0],
     ['CAN_P2_DRIVER', 0, I8],
     ['CAN_D1_PROTOCOL', 1, I8],
@@ -198,10 +204,12 @@ export function copterParams(): MockParam[] {
   }
   // Remaining bulk: per-instance sensor/driver params, to get a realistic count (~1000).
   for (let n = 1; n <= 3; n++) {
-    for (const s of ['TYPE', 'PIN', 'SCALING', 'OFFSET', 'FUNCTION', 'MIN_CM', 'MAX_CM', 'STOP_PIN', 'SETTLE', 'RMETRIC',
+    for (const s of ['TYPE', 'PIN', 'SCALING', 'OFFSET', 'FUNCTION', 'MIN_CM', 'MAX_CM', 'STOP_PIN', 'RMETRIC',
       'PWRRNG', 'GNDCLEAR', 'ADDR', 'POS_X', 'POS_Y', 'POS_Z', 'ORIENT', 'WSP_MAVG', 'WSP_MEDF', 'WSP_FRQ', 'WSP_AVG',
       'WSP_THR', 'WSP_BAUD', 'RECV_ID']) {
-      list.push([`RNGFND${n}_${s}`, 0, s.startsWith('POS') || s === 'SCALING' || s === 'OFFSET' ? F : I16]);
+      // ArduPilot defaults: pointing down (ORIENT 25), 20-700 cm
+      const def = s === 'ORIENT' ? 25 : s === 'MIN_CM' ? 20 : s === 'MAX_CM' ? 700 : s === 'SCALING' ? 3 : s === 'GNDCLEAR' ? 10 : 0;
+      list.push([`RNGFND${n}_${s}`, def, s.startsWith('POS') || s === 'SCALING' || s === 'OFFSET' ? F : I16]);
     }
   }
   // Padding to a realistic count; deliberately fake names (no metadata exists for these).

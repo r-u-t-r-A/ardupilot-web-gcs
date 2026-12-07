@@ -85,7 +85,14 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
     resilient to lost messages).
   - `.waypoints` read and written byte-identical to Mission Planner; `.plan` import.
 
-Next: extra sensors, then DFU and the Tauri desktop app (phase 6).
+- **Sensors (Setup):**
+  - Rangefinder: all instances (1–9, A), live distance against min/max and orientation.
+  - Airspeed: live pressure and temperature, offset calibration; handles the `ARSPD_ENABLE`
+    gate.
+  - Optical flow: live quality and flow, plus the EKF source settings it needs.
+  - Supports 4.6 and 4.7 parameter names.
+
+Next: DFU and the Tauri desktop app (phase 6); fences, rally points and survey grids for planning.
 
 ## Quick start
 

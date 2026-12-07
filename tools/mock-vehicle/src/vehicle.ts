@@ -215,6 +215,12 @@ export class SimVehicle {
           this.askAccelPosition(1);
           return;
         }
+        if (c.param3 === 1) {
+          // Ground pressure calibration also zeroes the airspeed sensor offset (ArduPilot)
+          if (this.param('ARSPD_TYPE')) this.setParam('ARSPD_OFFSET', 200);
+          this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Airspeed 1 calibrated');
+          return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        }
         if (c.param5 === 2) {
           this.setParam('AHRS_TRIM_X', 0.0042);
           this.setParam('AHRS_TRIM_Y', -0.0031);
@@ -556,6 +562,17 @@ export class SimVehicle {
       onboard_control_sensors_present: sensors, onboard_control_sensors_enabled: sensors,
       onboard_control_sensors_health: this.prearmFailures().length ? sensors & ~0x10000000 : sensors,
     });
+    // Sensors report only when configured, as on ArduPilot
+    if (this.param('RNGFND1_TYPE')) {
+      this.send('DISTANCE_SENSOR', { min_distance: this.param('RNGFND1_MIN_CM') || 20, max_distance: this.param('RNGFND1_MAX_CM') || 700, current_distance: Math.round(150 + 50 * Math.sin(t)), type: 0, id: 0, orientation: this.param('RNGFND1_ORIENT') ?? 25, signal_quality: 100 });
+    }
+    if (this.param('ARSPD_TYPE')) {
+      const pa = 2 + Math.sin(t) * 0.5; // a little noise around zero wind
+      this.send('SCALED_PRESSURE', { press_abs: 1013.25, press_diff: (pa - (this.param('ARSPD_OFFSET') ?? 0) / 100) / 100, temperature: 2150, temperature_press_diff: 2310 });
+    }
+    if (this.param('FLOW_TYPE')) {
+      this.send('OPTICAL_FLOW', { sensor_id: 0, flow_x: 3, flow_y: -2, flow_comp_m_x: 0.05, flow_comp_m_y: -0.02, quality: 180, ground_distance: 1.5, flow_rate_x: 0.12 * Math.sin(t), flow_rate_y: -0.08 });
+    }
     this.send('EKF_STATUS_REPORT', { flags: 0x3ff, velocity_variance: 0.05, pos_horiz_variance: 0.08, pos_vert_variance: 0.12, compass_variance: 0.03, terrain_alt_variance: 0 });
     this.send('VIBRATION', { vibration_x: 4 + Math.random(), vibration_y: 5 + Math.random(), vibration_z: 9 + 2 * Math.random(), clipping_0: 0, clipping_1: 0, clipping_2: 0 });
     // ArduPilot repeats pre-arm failures every 30 s while disarmed

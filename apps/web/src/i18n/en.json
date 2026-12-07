@@ -203,7 +203,10 @@
       "battery": "Battery monitor",
       "serial": "Serial ports",
       "esc": "ESC calibration",
-      "motors": "Motor test"
+      "motors": "Motor test",
+      "rangefinder": "Rangefinder",
+      "airspeed": "Airspeed",
+      "flow": "Optical flow"
     },
     "frame": {
       "intro": "Frame class and type tell ArduPilot how many motors there are and how they are arranged. A reboot applies the change.",
@@ -329,6 +332,39 @@
       "staged": "{n} channels calibrated. Review below, then write the changes.",
       "nothing": "No channel moved far enough. Nothing was changed.",
       "channels": "Channel mapping"
+    },
+    "sensor": {
+      "enableHint": "Choose the sensor type, write, reboot, then refresh the parameters (Parameters → Refresh) to see all its settings.",
+      "live": "Live reading",
+      "noData": "No data from this sensor. Check its type and wiring; a reboot is needed after changing the type.",
+      "instance": "Rangefinder {n}",
+      "configured": "configured",
+      "distance": "Distance",
+      "range": "Range",
+      "orientation": "Orientation",
+      "quality": "Signal quality",
+      "orient": {
+        "0": "Forward",
+        "2": "Right",
+        "4": "Back",
+        "6": "Left",
+        "24": "Up",
+        "25": "Down"
+      },
+      "airspeed": "Airspeed",
+      "diffPressure": "Differential pressure",
+      "temperature": "Sensor temperature",
+      "calTitle": "Zero the airspeed sensor",
+      "calIntro": "Cover the pitot tube so no wind gets in (a loose cup over it is enough), then calibrate. This runs ArduPilot's ground pressure calibration, which also zeroes the airspeed offset (ARSPD_OFFSET).",
+      "calButton": "Calibrate airspeed",
+      "calDone": "Calibrated: ARSPD_OFFSET is now {v}.",
+      "flowQuality": "Quality",
+      "flowRate": "Flow rate (rad/s)",
+      "flowComp": "Compensated (m/s)",
+      "groundDistance": "Ground distance",
+      "ekfTitle": "EKF position sources",
+      "ekfIntro": "To hold position on optical flow without GPS, ArduPilot's guide sets EK3_SRC1_VELXY to OpticalFlow, EK3_SRC1_POSXY to None and usually EK3_SRC1_POSZ to the rangefinder or barometer.",
+      "arspdGate": "Airspeed support is turned off (ARSPD_ENABLE = 0). Set it to Enabled, write, reboot, then refresh the parameters to choose the sensor type."
     }
   },
   "sensor": {

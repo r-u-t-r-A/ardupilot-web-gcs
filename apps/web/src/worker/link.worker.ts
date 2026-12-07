@@ -58,6 +58,7 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   confirmAccelPosition: () => link.cal.confirmAccelPosition(),
   resetAccel: async () => link.cal.resetAccel(),
   levelCal: () => link.cal.levelCal(),
+  baroAirspeedCal: () => link.cal.baroAirspeedCal(),
   startCompass: () => link.cal.startCompass(),
   acceptCompass: () => link.cal.acceptCompass(),
   cancelCompass: () => link.cal.cancelCompass(),

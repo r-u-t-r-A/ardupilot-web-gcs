@@ -205,3 +205,27 @@ describe('sensor health', async () => {
     expect(unhealthySensors({ present: 0x80000000, enabled: 0x80000000, health: 0 })).toEqual([]);
   });
 });
+
+describe('sensor telemetry', () => {
+  it('rangefinder, airspeed pressure and optical flow appear once configured', async () => {
+    let vehicle!: SimVehicle;
+    const link = new GcsLink({ send: (b) => queueMicrotask(() => vehicle.receive(b)), autoLoadParams: false });
+    vehicle = new SimVehicle({ send: (b) => queueMicrotask(() => link.receive(b)) });
+    link.start();
+    vehicle.start();
+    cleanup.push(() => link.stop(), () => vehicle.stop());
+    await until(() => link.vehicle !== null && link.vehicle.gps.satellites > 0);
+    expect(link.vehicle!.rangefinders).toEqual([]); // nothing configured yet
+    expect(link.vehicle!.flow).toBeUndefined();
+    vehicle.setParam('RNGFND1_TYPE', 8);
+    vehicle.setParam('ARSPD_TYPE', 1);
+    vehicle.setParam('FLOW_TYPE', 6);
+    await until(() => link.vehicle!.rangefinders.length === 1 && !!link.vehicle!.flow && !!link.vehicle!.pressure, 3000);
+    const rf = link.vehicle!.rangefinders[0];
+    expect(rf.orientation).toBe(25);
+    expect(rf.distance).toBeGreaterThan(0.9);
+    expect(rf.max).toBe(7);
+    expect(link.vehicle!.flow!.quality).toBe(180);
+    expect(link.vehicle!.pressure!.tempC).toBeCloseTo(23.1);
+  });
+});

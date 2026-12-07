@@ -32,6 +32,24 @@ export interface VehicleState {
   ekf?: { flags: number; velocity: number; posHoriz: number; posVert: number; compass: number; terrain: number };
   /** VIBRATION: m/s/s per axis, accelerometer clipping counts. */
   vibe?: { x: number; y: number; z: number; clip: [number, number, number] };
+  /** DISTANCE_SENSOR by sensor id: rangefinder readings in metres. */
+  rangefinders: Rangefinder[];
+  /** SCALED_PRESSURE: differential pressure (airspeed sensor) in Pa and its temperature in °C. */
+  pressure?: { diffPa: number; tempC: number };
+  /** OPTICAL_FLOW */
+  flow?: { quality: number; rateX: number; rateY: number; compX: number; compY: number; groundDistance: number };
+}
+
+export interface Rangefinder {
+  id: number;
+  distance: number;
+  min: number;
+  max: number;
+  /** MAV_SENSOR_ORIENTATION (25 = pitch 270, i.e. downward) */
+  orientation: number;
+  /** 0 unknown, 1 worst ... 100 best; 255? some drivers send -1 for invalid */
+  quality: number;
+  updated: number;
 }
 
 export interface FirmwareVersion {
@@ -91,6 +109,7 @@ export function newVehicle(sysid: number, compid: number): VehicleState {
     sensors: { present: 0, enabled: 0, health: 0 },
     rc: { channels: [], rssi: 255, count: 0 },
     servo: [],
+    rangefinders: [],
   };
 }
 

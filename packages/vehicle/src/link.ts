@@ -220,6 +220,22 @@ export class GcsLink {
           posVert: m.data.pos_vert_variance, compass: m.data.compass_variance, terrain: m.data.terrain_alt_variance,
         };
         return true;
+      case 'DISTANCE_SENSOR': {
+        const d = m.data;
+        const rf = { id: d.id, distance: d.current_distance / 100, min: d.min_distance / 100, max: d.max_distance / 100, orientation: d.orientation, quality: d.signal_quality, updated: Date.now() };
+        v.rangefinders = [...v.rangefinders.filter((r) => r.id !== d.id), rf].sort((a, b) => a.id - b.id);
+        return true;
+      }
+      case 'SCALED_PRESSURE':
+        // press_diff is hPa: only meaningful when an airspeed sensor is fitted
+        v.pressure = { diffPa: m.data.press_diff * 100, tempC: (m.data.temperature_press_diff || m.data.temperature) / 100 };
+        return true;
+      case 'OPTICAL_FLOW':
+        v.flow = {
+          quality: m.data.quality, rateX: m.data.flow_rate_x, rateY: m.data.flow_rate_y,
+          compX: m.data.flow_comp_m_x, compY: m.data.flow_comp_m_y, groundDistance: m.data.ground_distance,
+        };
+        return true;
       case 'VIBRATION':
         v.vibe = {
           x: m.data.vibration_x, y: m.data.vibration_y, z: m.data.vibration_z,

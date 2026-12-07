@@ -213,3 +213,24 @@ test('real autopilot: read the mission (read-only: never writes)', async ({ page
   await expect(page.getByRole('button', { name: 'Write to vehicle' })).toBeVisible(); // never pressed
   await page.screenshot({ path: 'e2e/screenshots/hw-plan.png' });
 });
+
+test('real autopilot: sensor setup pages (read-only)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await page.getByRole('link', { name: 'Setup' }).click();
+  await expect(page.locator('.steps')).toBeVisible({ timeout: 150_000 });
+  await page.waitForTimeout(1500);
+  for (const step of ['Rangefinder', 'Airspeed', 'Optical flow']) {
+    const link = page.locator('.steps').getByRole('link', { name: step, exact: true });
+    console.log(`${step}: step status "${(await link.getAttribute('class'))?.replace(/step|router-link\S*/g, '').trim() || '-'}"`);
+    await link.click();
+    await page.waitForTimeout(800);
+    if (await page.locator('.tabs button').count()) console.log(`  instances: ${(await page.locator('.tabs button').allInnerTexts()).join(', ')}`);
+    console.log(`  live: ${(await page.locator('.live').first().innerText()).replace(/\n+/g, ' | ')}`);
+    const rows = await page.locator('.prow').evaluateAll((els) => els.map((e) => `${e.querySelector('code')?.textContent}=${(e.querySelector('select') as HTMLSelectElement | null)?.selectedOptions[0]?.text ?? (e.querySelector('input') as HTMLInputElement | null)?.value}`));
+    console.log(`  params: ${rows.join(' ')}`);
+  }
+  await expect(page.locator('.pending-bar')).toHaveCount(0); // read-only
+});
