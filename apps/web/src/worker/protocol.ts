@@ -1,4 +1,4 @@
-import type { CalState, LinkSnapshot, MissionProgress, Param, ParamEvent, StatusText, WireMissionItem } from '@gcs/vehicle';
+import type { CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, StatusText, WireMissionItem } from '@gcs/vehicle';
 import type { BusNode, CanLog, CanParam, GetSetResponse, ParamValue, UpdateProgress } from '@gcs/dronecan';
 
 export interface CanSnapshot {
@@ -48,6 +48,11 @@ export interface LinkApi {
   missionDownload(type: number): WireMissionItem[];
   missionUpload(items: WireMissionItem[], type: number): void;
   missionClear(type: number): void;
+  // DataFlash logs on the vehicle
+  logList(): LogEntry[];
+  logDownload(entry: LogEntry): Uint8Array;
+  logCancel(): void;
+  logErase(): void;
 }
 export type LinkMethod = keyof LinkApi;
 
@@ -66,5 +71,6 @@ export type FromWorker =
   | { t: 'can'; snap: CanSnapshot }
   | { t: 'canUpdate'; p: UpdateProgress }
   | { t: 'missionProgress'; p: MissionProgress & { dir: 'up' | 'down' } }
+  | { t: 'logProgress'; p: LogProgress & { id: number } }
   | { t: 'ret'; id: number; ok: true; value: unknown }
   | { t: 'ret'; id: number; ok: false; error: string };

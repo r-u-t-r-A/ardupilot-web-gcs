@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { DataFlashLog, summarize } from '@gcs/dflog';
+import { demoFlightLog } from '@gcs/mock-vehicle';
 import { COPTER_MODE, MAV_RESULT, MavlinkSerializer } from '@gcs/mavlink';
 import { SimVehicle, type SimVehicleOptions } from '@gcs/mock-vehicle';
 import { CommandTimeoutError, GcsLink, hasBatteryMonitor, modeList } from '../src/index.ts';
@@ -237,5 +239,62 @@ describe('reboot into the ROM (DFU) bootloader', () => {
     await until(() => link.vehicle?.version !== undefined);
     await link.rebootToRomBootloader();
     await until(() => rom === 1);
+  });
+});
+
+describe('log download (LOG_REQUEST_LIST / LOG_REQUEST_DATA)', () => {
+  it('lists logs and downloads one byte-identical, refilling dropped blocks; ends the transfer', async () => {
+    const { link, vehicle } = setup({ dropLogEvery: 7, logs: [demoFlightLog(20, 3), demoFlightLog(40, 4)] });
+    await until(() => link.vehicle?.version !== undefined);
+    const list = await link.logs.list();
+    expect(list.map((l) => [l.id, l.size])).toEqual([[1, vehicle.logs[0].length], [2, vehicle.logs[1].length]]);
+    const progress: number[] = [];
+    const bytes = await link.logs.download(list[1], (p) => progress.push(p.done));
+    expect(Buffer.from(bytes).equals(Buffer.from(vehicle.logs[1]))).toBe(true);
+    expect(progress.at(-1)).toBe(vehicle.logs[1].length);
+    expect(vehicle.logEnds).toBe(1);
+    // and it is a valid DataFlash log
+    const log = new DataFlashLog(bytes);
+    expect(log.count('ATT')).toBeGreaterThan(300);
+    expect(summarize(log).modes.map((m) => m.mode)).toEqual([0, 2, 5, 6]);
+  }, 20_000);
+
+  it('cancels', async () => {
+    const { link, vehicle } = setup({ logs: [demoFlightLog(300, 5)] });
+    await until(() => link.vehicle?.version !== undefined);
+    const [entry] = await link.logs.list();
+    const ac = new AbortController();
+    const p = link.logs.download(entry, (pr) => pr.done > 20_000 && ac.abort(), ac.signal);
+    await expect(p).rejects.toThrow(/cancelled/);
+    expect(vehicle.logEnds).toBe(1);
+  });
+
+  it('an empty SD card lists no logs; erase empties it', async () => {
+    const { link } = setup({ logs: [demoFlightLog(10, 1)] });
+    await until(() => link.vehicle?.version !== undefined);
+    expect((await link.logs.list()).length).toBe(1);
+    link.logs.erase();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await link.logs.list()).toEqual([]);
+  });
+});
+
+describe('requestMessage', () => {
+  it('a lost command ACK leaves no unhandled rejection behind (CI failure 2026-12-07)', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      // Drop everything the vehicle sends after it has been detected: COMMAND_ACK and the message never arrive
+      let detected = false;
+      const { link } = setup({}, (b) => (detected ? null : b));
+      await until(() => link.vehicle !== null);
+      detected = true;
+      await expect(link.requestMessage('HOME_POSITION', 300, { retries: 0, timeoutMs: 100 })).rejects.toThrow();
+      await sleep(500); // past the 300 ms wait for the message itself
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

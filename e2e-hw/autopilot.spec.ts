@@ -255,3 +255,27 @@ test('real autopilot: DFU mode recognises its _with_bl.hex (read-only, nothing i
   }
   // never clicked: flashing the real board needs the user's explicit go-ahead
 });
+
+test('real autopilot: lists its logs; downloads and reviews the smallest if small (read-only)', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('footer.status-bar')).toContainText('Connected', { timeout: 60_000 });
+  await page.getByRole('link', { name: 'Logs' }).click();
+  await page.getByRole('button', { name: 'Refresh list' }).click();
+  await expect(page.locator('table.logs, p.muted:has-text("There are no logs")').first()).toBeVisible({ timeout: 30_000 });
+  const rows = page.locator('table.logs tbody tr');
+  const n = await rows.count();
+  console.log(`${n} log(s): ${(await rows.allInnerTexts()).map((r) => r.replace(/\s+/g, ' ').trim()).join(' / ')}`);
+  if (!n) return;
+  // over a ~2 KB/s radio link only fetch a small one
+  const sizes = await rows.evaluateAll((trs) => trs.map((tr) => tr.children[2].textContent ?? ''));
+  const kb = sizes.map((s) => (s.includes('MB') ? parseFloat(s) * 1024 : parseFloat(s)));
+  const i = kb.indexOf(Math.min(...kb));
+  if (kb[i] > 150) return console.log('smallest log is over 150 KB: not downloading over the radio link');
+  await rows.nth(i).getByRole('button', { name: 'Download and review' }).click();
+  await expect(page.locator('.summary')).toContainText('ArduCopter', { timeout: 200_000 });
+  console.log(`review: ${(await page.locator('.summary').innerText()).replace(/\n+/g, ' | ')}`);
+});

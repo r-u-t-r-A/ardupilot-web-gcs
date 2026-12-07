@@ -6,6 +6,7 @@ import type { FromWorker, LinkApi, LinkMethod, ToWorker } from '../worker/protoc
 import { useParamsStore } from './params.ts';
 import { useCalStore } from './cal.ts';
 import { useDroneCanStore } from './dronecan.ts';
+import { useLogsStore } from './logs.ts';
 import { useMissionStore } from './mission.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -58,6 +59,9 @@ export const useLinkStore = defineStore('link', () => {
           break;
         case 'missionProgress':
           useMissionStore().progress = m.p;
+          break;
+        case 'logProgress':
+          useLogsStore().progress = m.p;
           break;
         case 'text':
           texts.value = [...texts.value.slice(-(MAX_TEXTS - 1)), m.text];

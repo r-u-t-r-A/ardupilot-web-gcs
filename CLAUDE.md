@@ -51,6 +51,7 @@ Install with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`: e2e tests use the installed C
 | `packages/mission/src/mavcmd.json` | `npx tsx packages/mission/scripts/mavcmd.ts /path/to/MissionPlanner/mavcmd.xml` |
 | `packages/dronecan/test/golden.json` | `venv/bin/python packages/dronecan/scripts/golden.py > packages/dronecan/test/golden.json` (venv with `pip install dronecan`) |
 | `packages/vehicle/test/fixtures/initial-params-golden.json` | `python3 packages/vehicle/scripts/initial-params-golden.py /path/to/MissionPlanner > packages/vehicle/test/fixtures/initial-params-golden.json` (needs mono + mcs) |
+| `packages/dflog/test/fixtures/copter-sitl.*` | copied from Mission Planner's `MissionPlannerTests/TestData` (pymavlink-decoded golden data; see its README) |
 | `e2e/fixtures/copter-4.6.0-mock.pdef.xml` | `npx tsx packages/param-meta/scripts/excerpt.ts apm.pdef.xml > e2e/fixtures/copter-4.6.0-mock.pdef.xml` (stable-4.6.0 docs cut to the mock's params) |
 
 ## Architecture
@@ -68,6 +69,7 @@ packages/
   flasher/     .apj parser, ArduPilot serial bootloader (port of MP Uploader.cs), firmware catalogue
   mission/     mission items, command labels (from MP mavcmd.xml), .waypoints/.plan files, geo
   dronecan/    DroneCAN (UAVCAN v0) bit codec, transfers, node + GCS tools (params, update)
+  dflog/       DataFlash .bin log reader (offset index + on-demand decoding, min/max decimation, summary)
 apps/web/      Vue app: views/, components/, stores/, worker/link.worker.ts, i18n/en.json
 tools/
   ws-bridge/     WebSocket <-> UDP/TCP/serial relay
@@ -176,13 +178,22 @@ Key design rules. Most were learned from bugs; keep them:
   - **ESP32 / ESP32-S3 ROM serial loader (`.bin`):** `packages/flasher/src/esp/`, esptool's
     protocol, ROM only (no RAM stub): DTR/RTS reset, compressed writes, MD5 verify.
   - Board detection, and a catalogue of 440 boards with `.apj` and `_with_bl.hex` download links.
+- **Logs:**
+  - MAVLink log list and download (`packages/vehicle/src/logs.ts`): a whole-log request, a
+    bitmap of 90-byte blocks, immediate re-requests of gaps, an adaptive stall timeout, then
+    `LOG_REQUEST_END`. Erase is also supported.
+  - Review (`components/logs/`): parsing runs in `worker/dflog.worker.ts`. Plots use uPlot,
+    stacked one panel per unit, because dual y-axes are deliberately avoided.
+  - Series colours come from the dataviz reference palette, validated against this app's
+    surfaces (`logs/plotting.ts`), and follow the series rather than its position.
 - **DroneCAN:** via MAVLink CAN forwarding. Node list, node parameters (write/save/restart),
   firmware update by serving `file.Read`, node log messages.
 
 ## Status: what's missing (roughly by priority)
 
-- **Flight logs:** DataFlash log download over MAVLink (`LOG_REQUEST_LIST/DATA`) and review
-  (port MP `DFLog.cs`), tlog record/replay.
+- **Logs, still missing:** tlog recording and replay, MAVFTP download from `@SYS`/`APM/LOGS`,
+  automatic log analysis (MP's "Auto Analysis"), comparing a log's parameters with the
+  vehicle's, and tables of raw messages.
 - **Planning extras:** geofence and rally editing (the protocol client already supports
   mission types 1 and 2), survey/grid, terrain-height checks, mission shown on the Flight
   Data map.
@@ -214,7 +225,7 @@ Key design rules. Most were learned from bugs; keep them:
 - **Real-hardware coverage:** tested read-only against ArduCopter 4.7.1 (Here4FC) over a serial
   radio link: connect, parameters (write + restore of one parameter), flight data, setup
   pages, tuning calculator, firmware detection, DroneCAN listing, mission read.
-  **Not yet exercised on real hardware:** any flashing (serial bootloader, STM32 DFU, ESP32), calibrations, motor test, ESC calibration,
+  **Not yet exercised on real hardware:** log list/download, any flashing (serial bootloader, STM32 DFU, ESP32), calibrations, motor test, ESC calibration,
   mission upload, DroneCAN parameter writes and updates, live sensor readings. These are
   covered only by the simulators.
 - **Bundle size:** MapLibre adds about 285 KB gzipped (lazy-loaded with the map screens). The

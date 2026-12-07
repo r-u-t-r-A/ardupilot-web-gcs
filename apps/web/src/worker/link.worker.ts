@@ -3,11 +3,13 @@
  * All MAVLink parsing and vehicle logic runs here, off the UI thread. The UI gets one
  * state snapshot per frame at most, no matter how fast telemetry arrives.
  */
-import { CanForwarder, GcsLink } from '@gcs/vehicle';
+import { CanForwarder, GcsLink, type LogEntry } from '@gcs/vehicle';
 import { DroneCanGcs } from '@gcs/dronecan';
 import type { FromWorker, LinkMethod, ToWorker } from './protocol.ts';
 
 const post = (m: FromWorker, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
+
+let logAbort: AbortController | undefined;
 
 const SNAPSHOT_INTERVAL_MS = 16;
 let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,6 +88,14 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   missionDownload: (type: number) => link.mission.download(type, (p) => post({ t: 'missionProgress', p: { ...p, dir: 'down' } })),
   missionUpload: (items: never, type: number) => link.mission.upload(items, type, (p) => post({ t: 'missionProgress', p: { ...p, dir: 'up' } })),
   missionClear: (type: number) => link.mission.clear(type),
+  logList: () => link.logs.list(),
+  logDownload: (entry: LogEntry) => {
+    logAbort?.abort();
+    logAbort = new AbortController();
+    return link.logs.download(entry, (p) => post({ t: 'logProgress', p: { ...p, id: entry.id } }), logAbort.signal);
+  },
+  logCancel: async () => logAbort?.abort(),
+  logErase: async () => link.logs.erase(),
   canUpdate: (node: number, image: Uint8Array) => can.gcs.updateFirmware(node, image, (p) => post({ t: 'canUpdate', p })),
   setStreamRate: async (stream: number, hz: number) => link.requestStreams({ [stream]: hz }),
 };
@@ -113,7 +123,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
     case 'call':
       try {
         const value = await (methods[m.method] as (...a: unknown[]) => Promise<unknown>)(...m.args);
-        post({ t: 'ret', id: m.id, ok: true, value });
+        post({ t: 'ret', id: m.id, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : []); // logs can be large: move, don't copy
       } catch (e) {
         post({ t: 'ret', id: m.id, ok: false, error: e instanceof Error ? e.message : String(e) });
       }

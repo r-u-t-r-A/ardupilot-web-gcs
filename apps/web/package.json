@@ -11,18 +11,20 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@gcs/dflog": "*",
+    "@gcs/dronecan": "*",
+    "@gcs/flasher": "*",
     "@gcs/mavlink": "*",
+    "@gcs/mission": "*",
     "@gcs/param-meta": "*",
     "@gcs/transport": "*",
     "@gcs/vehicle": "*",
     "maplibre-gl": "^5.24.1",
     "pinia": "^2.3.0",
+    "uplot": "^1.6.32",
     "vue": "^3.5.13",
     "vue-i18n": "^10.0.5",
-    "vue-router": "^4.5.0",
-    "@gcs/flasher": "*",
-    "@gcs/dronecan": "*",
-    "@gcs/mission": "*"
+    "vue-router": "^4.5.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",

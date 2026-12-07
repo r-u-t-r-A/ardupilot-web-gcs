@@ -6,6 +6,7 @@ import { firmwareForType, modeName } from './modes.ts';
 import { ParamManager, type ParamEvent } from './params.ts';
 import { CalibrationManager, type CalState } from './cal.ts';
 import { MissionClient } from './mission.ts';
+import { LogClient } from './logs.ts';
 import { boardNameFromBanner, decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
@@ -73,6 +74,7 @@ export class GcsLink {
   readonly params: ParamManager;
   readonly cal: CalibrationManager;
   readonly mission: MissionClient;
+  readonly logs: LogClient;
 
   private handlers = new Map<number, Set<Handler>>();
   private active = new Map<number, Pending>();
@@ -88,6 +90,7 @@ export class GcsLink {
     this.params = new ParamManager(this, (e) => opts.onParams?.(e));
     this.cal = new CalibrationManager(this, (s) => opts.onCal?.(s));
     this.mission = new MissionClient(this);
+    this.logs = new LogClient(this);
   }
 
   start(): void {
@@ -426,11 +429,11 @@ export class GcsLink {
   /** MAV_CMD_REQUEST_MESSAGE, resolving with the requested message itself. */
   async requestMessage<K extends MessageName>(name: K, timeoutMs = 2000, opts?: CommandOptions): Promise<MavMessage<K>> {
     const reply = this.waitFor(name, timeoutMs);
+    // If the command fails (lost ACK, refusal) nobody awaits `reply`: its later timeout must not
+    // surface as an unhandled rejection. Attaching a handler doesn't stop the caller awaiting it.
+    reply.catch(() => undefined);
     const result = await this.command(MAV_CMD.MAV_CMD_REQUEST_MESSAGE, [MESSAGE_IDS[name]], opts);
-    if (result !== MAV_RESULT.MAV_RESULT_ACCEPTED) {
-      reply.catch(() => undefined);
-      throw new Error(`Request for ${name} refused: ${MAV_RESULT[result]}`);
-    }
+    if (result !== MAV_RESULT.MAV_RESULT_ACCEPTED) throw new Error(`Request for ${name} refused: ${MAV_RESULT[result]}`);
     return reply;
   }
 

@@ -1,3 +1,4 @@
+import { demoFlightLog } from './dataflash.ts';
 import {
   ACCELCAL_VEHICLE_POS, COPTER_MODE, MAG_CAL_STATUS, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
   MAV_TYPE, MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
@@ -34,6 +35,10 @@ export interface SimVehicleOptions {
   canBus?: SimCanBus;
   /** Drop every Nth mission protocol message we send (exercises retries). */
   dropMissionEvery?: number;
+  /** DataFlash logs on the "SD card" (default: two generated flights, built on first use). */
+  logs?: Uint8Array[];
+  /** Drop every Nth LOG_DATA (exercises gap filling). */
+  dropLogEvery?: number;
 }
 
 export interface SimMissionItem {
@@ -80,6 +85,11 @@ export class SimVehicle {
   private ftpSent = 0;
   private listSent = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
+  private logList?: Uint8Array[];
+  private logTransfer?: { id: number; ofs: number; end: number; timer: ReturnType<typeof setInterval> };
+  private logSent = 0;
+  /** LOG_REQUEST_END received (ArduPilot resumes logging). */
+  logEnds = 0;
   private t0 = Date.now();
   private dropCommands: number;
 
@@ -121,6 +131,7 @@ export class SimVehicle {
     if (this.missionUpload) clearInterval(this.missionUpload.timer);
     this.canBus.stop();
     if (this.magCal) clearInterval(this.magCal.timer);
+    if (this.logTransfer) clearInterval(this.logTransfer.timer);
   }
 
   param(name: string): number | undefined {
@@ -173,6 +184,13 @@ export class SimVehicle {
       if (m.name === 'MISSION_REQUEST_LIST') this.missionSend('MISSION_COUNT', { target_system: 255, target_component: 190, count: this.missionItems(m.data.mission_type).length, mission_type: m.data.mission_type });
       if (m.name === 'MISSION_REQUEST_INT' || m.name === 'MISSION_REQUEST') this.sendMissionItem(m.data.seq, m.data.mission_type);
       if (m.name === 'MISSION_COUNT') this.startMissionUpload(m.data.count, m.data.mission_type);
+      if (m.name === 'LOG_REQUEST_LIST') this.sendLogList(m.data.start, m.data.end);
+      if (m.name === 'LOG_REQUEST_DATA') this.startLogData(m.data.id, m.data.ofs, m.data.count);
+      if (m.name === 'LOG_REQUEST_END') this.stopLogData(true);
+      if (m.name === 'LOG_ERASE') {
+        this.stopLogData(false);
+        this.logList = [];
+      }
       if (m.name === 'MISSION_ITEM_INT') this.receiveMissionItem(m.data);
       if (m.name === 'MISSION_CLEAR_ALL') {
         this.missions.set(m.data.mission_type, []);
@@ -357,6 +375,49 @@ export class SimVehicle {
       }
     }, this.opts.magCalMsPerPct ?? 30);
     this.magCal = { pct, timer };
+  }
+
+  // ---- log download (server side, like ArduPilot's AP_Logger MAVLink log transfer) ----
+
+  get logs(): Uint8Array[] {
+    return (this.logList ??= this.opts.logs ?? [demoFlightLog(60, 1), demoFlightLog(150, 2)]);
+  }
+
+  private sendLogList(start: number, end: number) {
+    const logs = this.logs;
+    if (!logs.length) return this.send('LOG_ENTRY', { id: 0, num_logs: 0, last_log_num: 0, time_utc: 0, size: 0 });
+    for (let id = Math.max(1, start); id <= Math.min(end, logs.length); id++) {
+      this.send('LOG_ENTRY', { id, num_logs: logs.length, last_log_num: logs.length, time_utc: 1764900000 + id * 3600, size: logs[id - 1].length });
+    }
+  }
+
+  private startLogData(id: number, ofs: number, count: number) {
+    this.stopLogData(false);
+    const log = this.logs[id - 1];
+    if (!log) return;
+    const end = Math.min(log.length, ofs + count);
+    const timer = setInterval(() => {
+      const tr = this.logTransfer;
+      if (!tr) return;
+      for (let n = 0; n < 30; n++) {
+        const len = Math.max(0, Math.min(90, tr.end - tr.ofs));
+        const data = new Uint8Array(90);
+        data.set(log.subarray(tr.ofs, tr.ofs + len));
+        if (!(this.opts.dropLogEvery && ++this.logSent % this.opts.dropLogEvery === 0)) this.send('LOG_DATA', { id, ofs: tr.ofs, count: len, data });
+        tr.ofs += len;
+        if (len < 90 || tr.ofs >= tr.end) {
+          this.stopLogData(false);
+          return;
+        }
+      }
+    }, 10);
+    this.logTransfer = { id, ofs, end, timer };
+  }
+
+  private stopLogData(ended: boolean) {
+    if (this.logTransfer) clearInterval(this.logTransfer.timer);
+    this.logTransfer = undefined;
+    if (ended) this.logEnds++;
   }
 
   // ---- mission protocol (server side, like ArduPilot's GCS_MAVLink mission handling) ----

@@ -10,7 +10,8 @@
     "firmware": "Firmware",
     "dronecan": "DroneCAN",
     "tuning": "Tuning",
-    "plan": "Plan"
+    "plan": "Plan",
+    "logs": "Logs"
   },
   "connect": {
     "port": "Connection",
@@ -677,5 +678,69 @@
     "writing": "Writing {done} / {total}…",
     "unsaved": "Not written to the vehicle yet.",
     "noHome": "No home position (no GPS fix and none in a file): distances start at the first waypoint."
+  },
+  "logs": {
+    "tab": {
+      "vehicle": "On the vehicle",
+      "review": "Review"
+    },
+    "vehicle": {
+      "title": "DataFlash logs on the vehicle",
+      "notConnected": "Connect to the vehicle to list and download its logs.",
+      "refresh": "Refresh list",
+      "listing": "Listing…",
+      "erase": "Erase all logs",
+      "none": "There are no logs on the vehicle.",
+      "date": "Date",
+      "size": "Size",
+      "download": "Download",
+      "downloadReview": "Download and review",
+      "slowHint": "Use the autopilot's USB: over a telemetry radio a 10 MB log takes more than an hour. ArduPilot pauses logging while downloading.",
+      "eraseTitle": "Erase all logs?",
+      "eraseText": "This deletes all {n} logs from the vehicle's SD card. It can't be undone."
+    },
+    "review": {
+      "open": "Open log (.bin)…",
+      "opening": "Reading the log…",
+      "dropHint": "or drop a .bin file here. The file stays on this computer.",
+      "file": "File",
+      "firmware": "Firmware",
+      "duration": "Duration",
+      "damaged": "Damaged data",
+      "skipped": "{n} bytes could not be read and were skipped.",
+      "search": "Search messages and fields",
+      "preset": "Common graphs…",
+      "resetZoom": "Reset zoom",
+      "clear": "Clear graphs",
+      "zoomHint": "Drag across a graph to zoom; all graphs follow.",
+      "pick": "Pick fields on the left, or a common graph, to plot them.",
+      "panelFull": "A graph holds at most {n} lines ({unit}): remove one first.",
+      "tab": {
+        "map": "Map",
+        "messages": "Messages and events",
+        "params": "Parameters"
+      },
+      "noTrack": "No GPS track in this log.",
+      "noMessages": "No messages in this log.",
+      "modeChange": "Mode: {mode}",
+      "kind": {
+        "msg": "Message",
+        "mode": "Mode",
+        "event": "Event",
+        "error": "Error"
+      },
+      "searchParams": "Search parameters",
+      "saveParams": "Save as .param file",
+      "paramCount": "{n} parameters in the log"
+    },
+    "preset": {
+      "attitudeRoll": "Roll: desired vs actual",
+      "attitudePitch": "Pitch: desired vs actual",
+      "altitude": "Altitude: desired vs actual",
+      "vibration": "Vibration",
+      "battery": "Battery",
+      "gps": "GPS satellites and HDOP",
+      "motors": "Motor outputs"
+    }
   }
 }

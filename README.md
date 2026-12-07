@@ -102,8 +102,17 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Optical flow: live quality and flow, plus the EKF source settings it needs.
   - Supports 4.6 and 4.7 parameter names.
 
-Next: flight log download and review; the Tauri desktop app; fences, rally points and survey grids
-for planning.
+- **Logs:**
+  - Lists the DataFlash logs on the vehicle and downloads them over MAVLink, re-requesting lost
+    blocks, with progress and an ETA. They are saved as `.bin` files.
+  - Review works on downloaded or opened `.bin` logs, parsed in a Web Worker: about 50 MB per
+    0.2 s, and the parser matches pymavlink on a real ArduCopter log.
+  - Pick fields from a tree, or a common graph. Plots are stacked, one per unit, with a shared
+    time axis, synced zoom and cursor, and flight-mode bands and events.
+  - Also shows the GPS track on a map that follows the cursor, the messages, events and errors
+    (each jumps the plots to that moment), and the log's parameters (saveable as `.param`).
+
+Next: the Tauri desktop app; fences, rally points and survey grids for planning.
 
 ## Quick start
 
