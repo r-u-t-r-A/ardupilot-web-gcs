@@ -15,8 +15,10 @@ export default defineConfig({
     { name: 'hidpi', use: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 } },
   ],
   webServer: [
-    { command: 'npm run mock -- 5799', port: 5799, reuseExistingServer: false },
+    { command: 'npm run mock -- 5799 --esp32 5797', port: 5799, reuseExistingServer: false },
     { command: 'npm run bridge -- --tcp 127.0.0.1:5799 --ws 8799', port: 8799, reuseExistingServer: false },
+    // a simulated ESP32 ROM loader for the ESP32 flashing tests
+    { command: 'npm run bridge -- --tcp 127.0.0.1:5797 --ws 8797', port: 8797, reuseExistingServer: false },
     { command: 'npm run dev -w @gcs/web -- --host 127.0.0.1 --port 5180 --strictPort', url: 'http://127.0.0.1:5180', reuseExistingServer: false },
   ],
 });

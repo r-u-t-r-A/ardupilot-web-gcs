@@ -18,6 +18,10 @@ export interface Transport {
   open(events: TransportEvents): Promise<void>;
   write(data: Uint8Array): Promise<void>;
   close(): Promise<void>;
+  /** Serial control lines (true = asserted), e.g. to reset an ESP32 into its ROM loader. */
+  setSignals?(s: { dtr?: boolean; rts?: boolean }): Promise<void>;
+  /** Change the baud rate of an open link (serial only; ignored where there is no baud rate). */
+  setBaud?(baud: number): Promise<void>;
 }
 
 export const isWebSerialSupported = (): boolean => typeof navigator !== 'undefined' && 'serial' in navigator;

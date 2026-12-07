@@ -41,6 +41,20 @@ export class WebSocketTransport implements Transport {
     this.ws.send(data);
   }
 
+  /** ws-bridge control message (text frame); applied when the bridge relays a serial port. */
+  async setSignals(s: { dtr?: boolean; rts?: boolean }): Promise<void> {
+    this.control({ t: 'signals', ...s });
+  }
+
+  async setBaud(baud: number): Promise<void> {
+    this.control({ t: 'baud', baud });
+  }
+
+  private control(msg: object) {
+    if (this.ws?.readyState !== WebSocket.OPEN) throw new Error('WebSocket is not open');
+    this.ws.send(JSON.stringify(msg));
+  }
+
   async close(): Promise<void> {
     this.closing = true;
     this.ws?.close();

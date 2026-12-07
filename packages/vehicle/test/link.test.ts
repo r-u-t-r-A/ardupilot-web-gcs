@@ -229,3 +229,13 @@ describe('sensor telemetry', () => {
     expect(link.vehicle!.pressure!.tempC).toBeCloseTo(23.1);
   });
 });
+
+describe('reboot into the ROM (DFU) bootloader', () => {
+  it('sends REBOOT_TO_ROM_BOOTLOADER (6) first; the vehicle goes away', async () => {
+    let rom = 0;
+    const { link } = setup({ onRomBootloader: () => rom++ });
+    await until(() => link.vehicle?.version !== undefined);
+    await link.rebootToRomBootloader();
+    await until(() => rom === 1);
+  });
+});

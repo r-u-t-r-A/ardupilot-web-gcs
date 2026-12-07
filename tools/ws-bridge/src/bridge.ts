@@ -10,7 +10,11 @@
  * --serial exists for automated tests against real hardware (browsers' WebSerial permission
  * prompt cannot be scripted) and for browsers without WebSerial.
  *
- * Bytes are relayed unparsed; every WebSocket client sees the whole stream. The server binds
+ * Binary frames are relayed unparsed; every WebSocket client sees the whole stream. Text frames
+ * are control messages for --serial (ignored otherwise), used to flash ESP32 boards:
+ *   {"t":"signals","dtr":true,"rts":false}   set the modem control lines (needs python3)
+ *   {"t":"baud","baud":460800}               change the baud rate
+ * The server binds
  * to localhost only: it gives full control of the vehicle to whoever can connect.
  */
 import { execFileSync } from 'node:child_process';
@@ -36,6 +40,7 @@ const toClients = (data: Uint8Array) => {
   for (const c of clients) if (c.readyState === c.OPEN) c.send(data);
 };
 let toVehicle: (data: Uint8Array) => void = () => undefined;
+let control: (msg: { t: string; dtr?: boolean; rts?: boolean; baud?: number }) => void = (m) => console.log(`control message ${m.t} ignored (only for --serial)`);
 
 if (serial) {
   // Raw 8N1, no echo, no flow control. USB CDC ignores the baud rate; USB-UART adapters need it.
@@ -63,6 +68,26 @@ if (serial) {
   };
   open();
   toVehicle = (d) => fd !== undefined && write(fd, d, () => undefined);
+  // The tty's settings and modem lines belong to the device, so a second process can change
+  // them while we hold it open (Node has no ioctl of its own).
+  const SET_LINES = [
+    'import fcntl, os, struct, sys, termios',
+    'fd = os.open(sys.argv[1], os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)',
+    'for bit, v in ((termios.TIOCM_DTR, sys.argv[2]), (termios.TIOCM_RTS, sys.argv[3])):',
+    "    if v != '-': fcntl.ioctl(fd, termios.TIOCMBIS if v == '1' else termios.TIOCMBIC, struct.pack('I', bit))",
+  ].join('\n');
+  const flagOf = (v?: boolean) => (v === undefined ? '-' : v ? '1' : '0');
+  control = (m) => {
+    try {
+      if (m.t === 'signals') execFileSync('python3', ['-c', SET_LINES, serial, flagOf(m.dtr), flagOf(m.rts)], { stdio: 'ignore' });
+      if (m.t === 'baud' && m.baud) {
+        execFileSync('stty', [flag, serial, String(m.baud)], { stdio: 'ignore' });
+        console.log(`serial ${serial} @ ${m.baud}`);
+      }
+    } catch (e) {
+      console.log(`control message ${m.t} failed: ${e instanceof Error ? e.message : e}`);
+    }
+  };
 } else if (tcp) {
   const [host, port] = tcp.split(':');
   const connect = () => {
@@ -94,7 +119,14 @@ const wss = new WebSocketServer({ port: wsPort, host: wsHost });
 wss.on('connection', (ws, req) => {
   clients.add(ws);
   console.log(`browser connected (${req.socket.remoteAddress}), ${clients.size} client(s)`);
-  ws.on('message', (data: Buffer) => toVehicle(new Uint8Array(data)));
+  ws.on('message', (data: Buffer, isBinary: boolean) => {
+    if (isBinary) return toVehicle(new Uint8Array(data));
+    try {
+      control(JSON.parse(data.toString('utf8')));
+    } catch {
+      /* not a control message */
+    }
+  });
   ws.on('close', () => clients.delete(ws));
 });
 wss.on('listening', () => console.log(`WebSocket on ws://${wsHost}:${wsPort}`));

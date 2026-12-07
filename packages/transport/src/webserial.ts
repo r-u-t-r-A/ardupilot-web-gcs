@@ -22,6 +22,8 @@ export class WebSerialTransport implements Transport {
   private writer?: WritableStreamDefaultWriter<Uint8Array>;
   private events?: TransportEvents;
   private closing = false;
+  /** Set while setBaud() closes and reopens the port: the read loop ending is not a disconnect. */
+  private reopening = false;
   private loop?: Promise<void>;
 
   constructor(
@@ -59,7 +61,7 @@ export class WebSerialTransport implements Transport {
   private async readLoop(): Promise<void> {
     let error: Error | undefined;
     try {
-      while (this.port.readable && !this.closing) {
+      while (this.port.readable && !this.closing && !this.reopening) {
         this.reader = this.port.readable.getReader();
         try {
           for (;;) {
@@ -77,7 +79,7 @@ export class WebSerialTransport implements Transport {
       // in theory, but for an autopilot link we treat any read failure as a disconnect.
       error = e instanceof Error ? e : new Error(String(e));
     }
-    if (!this.closing) {
+    if (!this.closing && !this.reopening) {
       this.closing = true;
       await this.releaseAndClose();
       this.events?.close(error ?? new Error('Serial port closed'));
@@ -87,6 +89,27 @@ export class WebSerialTransport implements Transport {
   async write(data: Uint8Array): Promise<void> {
     if (!this.writer) throw new Error('Serial port is not open');
     await this.writer.write(data);
+  }
+
+  async setSignals(s: { dtr?: boolean; rts?: boolean }): Promise<void> {
+    await this.port.setSignals({ dataTerminalReady: s.dtr, requestToSend: s.rts });
+  }
+
+  /** WebSerial can only change the baud rate by reopening the port; the session (events) carries on. */
+  async setBaud(baud: number): Promise<void> {
+    this.reopening = true;
+    try {
+      await this.reader?.cancel().catch(() => undefined);
+      await this.loop;
+      this.writer?.releaseLock();
+      this.writer = undefined;
+      await this.port.close();
+      await this.port.open({ baudRate: baud, bufferSize: 64 * 1024 });
+      this.writer = this.port.writable?.getWriter();
+    } finally {
+      this.reopening = false;
+    }
+    this.loop = this.readLoop();
   }
 
   async close(): Promise<void> {

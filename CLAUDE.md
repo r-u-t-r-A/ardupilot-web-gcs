@@ -30,7 +30,7 @@ npm test                    # Vitest unit/integration tests (packages/*/test)
 npm run typecheck           # tsc for packages + vue-tsc for the app
 npm run build               # production PWA build -> apps/web/dist (static, base './', hash routing)
 npm run e2e                 # Playwright, uses the *system Chrome* (channel: 'chrome'); starts mock + bridge + dev server
-npm run mock -- 5760        # fake ArduCopter on TCP 5760 (like SITL)
+npm run mock -- 5760        # fake ArduCopter on TCP 5760 (like SITL); add --esp32 5770 for a fake ESP32 ROM loader
 npm run bridge -- --tcp 127.0.0.1:5760          # WebSocket ws://127.0.0.1:8765 <-> TCP
 npm run bridge -- --udp 14550                   # <-> UDP (MAVProxy/SITL --out)
 npm run bridge -- --serial /dev/ttyACM0         # <-> serial port (Linux/macOS); reopens it after reboots
@@ -71,7 +71,7 @@ packages/
 apps/web/      Vue app: views/, components/, stores/, worker/link.worker.ts, i18n/en.json
 tools/
   ws-bridge/     WebSocket <-> UDP/TCP/serial relay
-  mock-vehicle/  simulated ArduCopter (+ simulated bootloader, CAN bus, DFU device) for tests and UI work
+  mock-vehicle/  simulated ArduCopter (+ ArduPilot bootloader, CAN bus, STM32 DFU device, ESP32 ROM loader) for tests and UI work
 e2e/, e2e-hw/    Playwright specs (mock vehicle / real hardware)
 ```
 
@@ -124,7 +124,11 @@ Key design rules. Most were learned from bugs; keep them:
     leftovers.
   - Specs run in two projects (desktop and hidpi) against the same vehicle, so make edits
     relative to the current state (e.g. flip a checkbox rather than "check").
-  - The firmware spec reboots the mock, which resets it to defaults.
+  - The firmware specs reboot the mock, which resets it to defaults.
+  - WebUSB can't be scripted, so `e2e/flash-first-install.spec.ts` gives the page a stand-in
+    `navigator.usb` whose control transfers reach a `SimDfuDevice` in the test process
+    (`page.exposeFunction`). ESP32 tests go through a second bridge (ws 8797) to the mock's
+    ESP32 ROM loader, which stays in download mode because DTR/RTS can't travel over TCP.
 - **Real hardware (`e2e-hw/`, opt-in):** must stay **read-only**: never arm, change mode,
   calibrate or spin motors. The single exception is writing `DISARM_DELAY` + 1 and
   restoring it.
@@ -159,17 +163,24 @@ Key design rules. Most were learned from bugs; keep them:
   with "lock pitch to roll". Multicopter and QuadPlane only.
 - **Plan:** map editing (click to add, drag to move), mission table with per-command labels,
   read/write over the mission protocol, `.waypoints` read/write, `.plan` import.
-- **Firmware:** ArduPilot serial bootloader flashing (reboot into bootloader, identify, erase,
-  program, CRC verify, reboot), board detection, catalogue of 440 boards with download links.
+- **Firmware**, three methods, picked from the file type:
+  - **ArduPilot serial bootloader (`.apj`):** reboot into the bootloader, identify, erase,
+    program, CRC verify, reboot. A port of MP's `Uploader.cs`.
+  - **STM32 ROM DFU over WebUSB (`_with_bl.hex`):** first install or recovery.
+    - `packages/flasher/src/dfu.ts` implements DfuSe (AN3156, behaves like dfu-util); the
+      WebUSB side is `webusb-dfu.ts`.
+    - The board id is read from ArduPilot's app descriptor in the image (`appdesc.ts`).
+    - It reboots into DFU with `MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN` 6, then 42/24/71/99, as
+      Mission Planner does.
+    - Every byte is read back to verify.
+  - **ESP32 / ESP32-S3 ROM serial loader (`.bin`):** `packages/flasher/src/esp/`, esptool's
+    protocol, ROM only (no RAM stub): DTR/RTS reset, compressed writes, MD5 verify.
+  - Board detection, and a catalogue of 440 boards with `.apj` and `_with_bl.hex` download links.
 - **DroneCAN:** via MAVLink CAN forwarding. Node list, node parameters (write/save/restart),
   firmware update by serving `file.Read`, node log messages.
 
 ## Status: what's missing (roughly by priority)
 
-- **STM32 DFU over WebUSB** (first install on boards without an ArduPilot bootloader, using
-  `_with_bl.hex`). Work in progress: Intel HEX + DfuSe protocol + simulated device.
-- **ESP32 flashing** (Espressif ROM serial bootloader / esptool protocol). Requested; the
-  flasher must support both STM32 and ESP32.
 - **Flight logs:** DataFlash log download over MAVLink (`LOG_REQUEST_LIST/DATA`) and review
   (port MP `DFLog.cs`), tlog record/replay.
 - **Planning extras:** geofence and rally editing (the protocol client already supports
@@ -203,10 +214,19 @@ Key design rules. Most were learned from bugs; keep them:
 - **Real-hardware coverage:** tested read-only against ArduCopter 4.7.1 (Here4FC) over a serial
   radio link: connect, parameters (write + restore of one parameter), flight data, setup
   pages, tuning calculator, firmware detection, DroneCAN listing, mission read.
-  **Not yet exercised on real hardware:** flashing, calibrations, motor test, ESC calibration,
+  **Not yet exercised on real hardware:** any flashing (serial bootloader, STM32 DFU, ESP32), calibrations, motor test, ESC calibration,
   mission upload, DroneCAN parameter writes and updates, live sensor readings. These are
   covered only by the simulators.
 - **Bundle size:** MapLibre adds about 285 KB gzipped (lazy-loaded with the map screens). The
   firmware catalogue is about 185 KB gzipped (loaded only on Firmware/DroneCAN).
+- **Flashing platform notes:**
+  - **STM32 DFU:** on Linux the DFU device needs a udev rule (`TAG+="uaccess"` for 0483:df11;
+    the Firmware screen shows it). On Windows it needs the WinUSB driver (Zadig).
+  - **ESP32 through `ws-bridge --serial`:** DTR/RTS are set by a small python3 helper (Node has
+    no ioctl), and the baud rate is changed with `stty`. Over `--tcp`/`--udp` these control
+    messages are ignored.
+  - **ESP32 without a RAM stub:** the ROM loader only, so it is slower than esptool's default and
+    the flash size is not auto-detected (the ROM is told the next power of two ≥ 4 MB that holds
+    the images).
 - **Map tiles** (Esri World Imagery, OpenStreetMap) are cached as viewed only. Bulk
   "download area for offline" is deliberately absent (the OSM tile policy forbids it).

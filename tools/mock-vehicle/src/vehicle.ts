@@ -28,6 +28,8 @@ export interface SimVehicleOptions {
   magCalMsPerPct?: number;
   /** PREFLIGHT_REBOOT_SHUTDOWN: param1 = 1 reboot, 3 reboot into the bootloader. */
   onReboot?(toBootloader: boolean): void;
+  /** PREFLIGHT_REBOOT_SHUTDOWN param1 = 6: into the MCU's ROM (DFU) bootloader; the link goes silent. */
+  onRomBootloader?(): void;
   /** The DroneCAN bus on CAN1 (default: a GPS and an airspeed sensor). */
   canBus?: SimCanBus;
   /** Drop every Nth mission protocol message we send (exercises retries). */
@@ -270,6 +272,12 @@ export class SimVehicle {
       }
       case MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN:
         if (this.armed) return this.ack(c.command, MAV_RESULT.MAV_RESULT_DENIED);
+        if (c.param1 === 6) {
+          this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+          this.stop();
+          setTimeout(() => this.opts.onRomBootloader?.(), 50);
+          return;
+        }
         if (c.param1 !== 1 && c.param1 !== 3) return this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.stop();

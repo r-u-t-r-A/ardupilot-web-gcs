@@ -3,3 +3,8 @@ export * from './crc.ts';
 export * from './bytequeue.ts';
 export * from './bootloader.ts';
 export * from './catalog.ts';
+export * from './ihex.ts';
+export * from './dfu.ts';
+export * from './appdesc.ts';
+export * from './webusb-dfu.ts';
+export * from './esp/index.ts';

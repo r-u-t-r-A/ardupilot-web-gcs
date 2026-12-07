@@ -32,8 +32,8 @@ interface Platform {
   usb: string[];
   brand?: string;
   maker?: string;
-  /** vehicle -> [release index, version, image size] */
-  fw: Record<string, [number, string, number][]>;
+  /** vehicle -> [release index, version, image size, has "_with_bl.hex" (1) or not (0)] */
+  fw: Record<string, [number, string, number, number][]>;
 }
 const platforms: Record<string, Platform> = {};
 const releases: string[] = [];
@@ -43,6 +43,8 @@ const releases: string[] = [];
  */
 const vehicles: Record<string, [string, string, string]> = {};
 let skipped = 0;
+/** "_with_bl.hex" images (bootloader + firmware) for first installs over DFU; ~7% of builds have none. */
+const withBl = new Set(manifest.firmware.map((f) => String(f.url)).filter((u) => u.endsWith('_with_bl.hex')));
 
 for (const f of manifest.firmware) {
   if (f.format !== 'apj') continue;
@@ -69,7 +71,8 @@ for (const f of manifest.firmware) {
   });
   if (f.brand_name) p.brand = String(f.brand_name);
   if (f.manufacturer) p.maker = String(f.manufacturer);
-  (p.fw[vehicle] ??= []).push([ri, String(f['mav-firmware-version']), Number(f.image_size)]);
+  const hex = String(f.url).replace(/\.apj$/, '_with_bl.hex');
+  (p.fw[vehicle] ??= []).push([ri, String(f['mav-firmware-version']), Number(f.image_size), withBl.has(hex) ? 1 : 0]);
 }
 
 // Releases: aliases first, then newest numbered first

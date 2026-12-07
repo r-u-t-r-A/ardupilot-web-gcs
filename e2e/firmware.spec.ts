@@ -27,14 +27,16 @@ test('detects the board and offers the matching download', async ({ page }) => {
   await expect(page.locator('.download a')).toHaveAttribute('href', /Here4FC-heli\/arducopter-heli\.apj$/);
 });
 
-test('blocks firmware for a different board and explains .hex files', async ({ page }) => {
+test('blocks firmware for a different board and switches to DFU for .hex files', async ({ page }) => {
   await openFirmware(page);
   const file = page.locator('input[type=file]');
   await file.setInputFiles({ name: 'other.apj', mimeType: 'application/json', buffer: apj(140) });
   await expect(page.getByText('the detected board is different')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Flash firmware' })).toBeDisabled();
   await file.setInputFiles({ name: 'fw.hex', mimeType: 'text/plain', buffer: Buffer.from(':00000001FF\n') });
-  await expect(page.getByText('.hex/.bin files are for DFU flashing')).toBeVisible();
+  await expect(page.getByText('This .hex file contains no data.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'First install / recovery (STM32 DFU)' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'ArduPilot firmware (.apj)' }).click();
   await file.setInputFiles({ name: 'broken.apj', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
   await expect(page.getByText('Not an .apj file')).toBeVisible();
 });

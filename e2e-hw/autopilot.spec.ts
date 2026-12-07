@@ -234,3 +234,24 @@ test('real autopilot: sensor setup pages (read-only)', async ({ page }) => {
   }
   await expect(page.locator('.pending-bar')).toHaveCount(0); // read-only
 });
+
+test('real autopilot: DFU mode recognises its _with_bl.hex (read-only, nothing is flashed)', async ({ page }) => {
+  const hexPath = process.env.HW_DFU_HEX;
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Connection' }).selectOption('ws');
+  await page.getByLabel('URL').fill('ws://127.0.0.1:8798');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('footer.status-bar')).toContainText('Connected', { timeout: 60_000 });
+  await page.getByRole('link', { name: 'Firmware' }).click();
+  await expect(page.getByText(/Connected board: id \d+/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('tab', { name: 'First install / recovery (STM32 DFU)' }).click();
+  const href = await page.locator('.download a').getAttribute('href');
+  console.log(`DFU download: ${href}`);
+  if (hexPath) {
+    await page.locator('input[type=file]').setInputFiles(hexPath);
+    console.log(`summary: ${(await page.locator('.summary').innerText()).replace(/\n+/g, ' | ')}`);
+    await expect(page.getByText('✓ matches the detected board')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Install (DFU)' })).toBeEnabled();
+  }
+  // never clicked: flashing the real board needs the user's explicit go-ahead
+});

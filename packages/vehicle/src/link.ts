@@ -447,6 +447,17 @@ export class GcsLink {
     await this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [3], { retries: 0, timeoutMs: 700 }).catch(() => undefined);
   }
 
+  /**
+   * Reboot into the MCU's ROM bootloader (STM32 system memory DFU), to install a bootloader
+   * or recover a board: REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER (6), then the
+   * 42/24/71/99 sequence older ArduPilot used for the same thing (as Mission Planner does).
+   * Firmware that knows the first has already rebooted, so neither is expected to ACK.
+   */
+  async rebootToRomBootloader(): Promise<void> {
+    await this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [6], { retries: 0, timeoutMs: 500 }).catch(() => undefined);
+    await this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [42, 24, 71, 99], { retries: 0, timeoutMs: 500 }).catch(() => undefined);
+  }
+
   /** Ask the autopilot to run its pre-arm checks now; failures arrive as "PreArm:" STATUSTEXTs. */
   runPrearmChecks(): Promise<MAV_RESULT> {
     return this.command(MAV_CMD.MAV_CMD_RUN_PREARM_CHECKS, [], { retries: 1 });

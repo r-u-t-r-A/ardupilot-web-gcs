@@ -56,9 +56,19 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - The app reboots the board into its bootloader, then identifies, erases, programs, verifies by
     CRC and reboots. It refuses firmware made for a different board before erasing anything.
   - Flashing works over WebSerial, or through ws-bridge, which reopens the serial port after reboots.
+  - **First install / recovery (STM32 DFU over WebUSB):** installs a `_with_bl.hex` (bootloader
+    plus firmware) through the chip's ROM DFU bootloader. A board running ArduPilot is rebooted into
+    DFU over MAVLink; otherwise hold BOOT while plugging it in. Before erasing, the board id is read
+    from the image's ArduPilot app descriptor and checked against the connected board, and images
+    without a bootloader are refused. Every byte is read back and verified.
+  - **ESP32 / ESP32-S3:** Espressif's ROM serial loader (the protocol esptool uses). It resets the
+    chip into download mode with DTR/RTS, detects the chip, refuses images built for another chip,
+    writes compressed at 460800 baud, verifies each image by MD5, then resets. It takes ESP-IDF build
+    output (bootloader, partition table, app, `flasher_args.json`) or a merged image. ArduPilot
+    publishes no ESP32 builds, so the files come from your own build.
   - Not yet: automatic download (firmware.ardupilot.org sends no CORS headers, so it's
-    download-then-open in the browser; the Tauri app will fetch directly), STM32 DFU over WebUSB
-    for boards without a bootloader, and external-flash images.
+    download-then-open in the browser; the Tauri app will fetch directly) and external-flash
+    images.
 
 - **DroneCAN tool:** reaches the devices on the autopilot's CAN bus through MAVLink CAN
   forwarding (ArduPilot 4.1+).
@@ -92,7 +102,8 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Optical flow: live quality and flow, plus the EKF source settings it needs.
   - Supports 4.6 and 4.7 parameter names.
 
-Next: DFU and the Tauri desktop app (phase 6); fences, rally points and survey grids for planning.
+Next: flight log download and review; the Tauri desktop app; fences, rally points and survey grids
+for planning.
 
 ## Quick start
 

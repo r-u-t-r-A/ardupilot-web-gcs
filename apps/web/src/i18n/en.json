@@ -427,7 +427,6 @@
     "catalogDate": "Firmware catalogue from {date}. \"Stable\", \"Beta\" and \"Latest\" always download the current build.",
     "file": "2. Firmware file",
     "openFile": "Open firmware file (.apj)…",
-    "hexDfu": ".hex/.bin files are for DFU flashing (boards without an ArduPilot bootloader), which isn't supported yet. Use the .apj file.",
     "fileName": "File",
     "forBoard": "For board",
     "gitVersion": "Build",
@@ -448,7 +447,12 @@
       "erase": "Erase",
       "program": "Program",
       "verify": "Verify",
-      "reboot2": "Reboot"
+      "reboot2": "Reboot",
+      "enter": "DFU mode",
+      "write": "Write",
+      "start": "Start",
+      "connect": "Connect",
+      "reset": "Restart"
     },
     "needPort": "The bootloader appeared as a new USB device. Select it to continue (its name usually ends in \"-BL\").",
     "selectPort": "Select bootloader port",
@@ -458,7 +462,66 @@
     "confirmTitle": "Flash firmware?",
     "confirmText": "This replaces the autopilot's firmware with {name} {git}.",
     "confirm1": "Don't unplug the board or close this page until it says done.",
-    "confirm2": "Parameters are normally kept, but save them first (Parameters → Save file) if they matter."
+    "confirm2": "Parameters are normally kept, but save them first (Parameters → Save file) if they matter.",
+    "mode": {
+      "apj": "ArduPilot firmware (.apj)",
+      "dfu": "First install / recovery (STM32 DFU)",
+      "esp": "ESP32"
+    },
+    "modeHint": {
+      "apj": "The normal way to update: through the ArduPilot bootloader already on the board.",
+      "dfu": "For boards without an ArduPilot bootloader (new or bricked boards): the chip's own USB DFU bootloader installs the bootloader and the firmware together, from a \"_with_bl.hex\" file.",
+      "esp": "For ArduPilot on ESP32 and ESP32-S3: the chip's ROM serial loader writes the .bin images (bootloader, partition table, firmware, or one merged image)."
+    },
+    "open": {
+      "apj": "Open firmware file (.apj)…",
+      "dfu": "Open firmware file (_with_bl.hex)…",
+      "esp": "Open firmware files (.bin)…"
+    },
+    "mixedFiles": "Open one .apj, one .hex, or the .bin files (and flasher_args.json) of an ESP32 build.",
+    "noHex": "The build server made no \"_with_bl.hex\" for this build, so it can't be installed over DFU. Install an ArduPilot bootloader another way, or pick another release.",
+    "erasedWarning_dfu": "The flash was already erased. The board stays in (or returns to) its ROM DFU bootloader as long as BOOT is held while powering it: flash again.",
+    "erasedWarning_esp": "Part of the flash was already erased, so the board may not start. Its ROM loader can't be erased: flash again.",
+    "dfu": {
+      "range": "Address range",
+      "noDescriptor": "Unknown: the file has no ArduPilot board descriptor, so it can't be checked against your board.",
+      "noBootloader": "This image starts at {at}, not at the start of flash: it has no bootloader, and the board would not start. Use the \"_with_bl.hex\" file.",
+      "noWebUsb": "This browser has no WebUSB. Use Chrome, Edge or Opera.",
+      "manualHint": "Hold the board's BOOT button (or bridge its BOOT0 pads) while plugging in USB, then press Install and choose \"STM32 BOOTLOADER\".",
+      "connectedHint": "The connected autopilot will be rebooted into its ROM (DFU) bootloader. You may be asked to select the DFU device.",
+      "driversTitle": "Device not found or access denied?",
+      "linux": "Linux: allow your user to open the DFU device with this udev rule, then run sudo udevadm control --reload-rules and replug the board.",
+      "windows": "Windows: the DFU device needs the WinUSB driver. Run Zadig, choose \"STM32 BOOTLOADER\" and install WinUSB (this is what Betaflight does too). macOS needs nothing.",
+      "button": "Install (DFU)",
+      "needDevice": "The board should now be in DFU mode. Select it to continue (\"STM32 BOOTLOADER\").",
+      "selectDevice": "Select DFU device",
+      "done": "Bootloader and firmware installed and verified. The board is starting: connect to it as usual.",
+      "confirmTitle": "Install bootloader and firmware?",
+      "confirmText": "This erases the board's flash, including any bootloader on it, and installs {file}.",
+      "empty": "This .hex file contains no data."
+    },
+    "esp": {
+      "noBuilds": "ArduPilot doesn't publish ESP32 builds: build the firmware yourself (e.g. ./waf configure --board esp32buzz && ./waf copter) and open the .bin files from build/<board>/esp-idf_build (bootloader, partition table, firmware, and flasher_args.json if there is one), or a single merged image.",
+      "noImages": "No firmware images among these files.",
+      "role": "Contents",
+      "offset": "Flash offset",
+      "chip": "Built for",
+      "auto": "auto",
+      "offsetFor": "Flash offset of {name}",
+      "roles": {
+        "bootloader": "Bootloader",
+        "partitions": "Partition table",
+        "app": "Firmware",
+        "merged": "Merged image",
+        "other": "Other"
+      },
+      "offsetHint": "Offsets are filled in from the file contents (or flasher_args.json). The bootloader's offset depends on the chip and is set once it is detected.",
+      "argsChip": "flasher_args.json says: {chip}.",
+      "usbHint": "Plug the ESP32 in by USB and press Flash, then choose its port. Boards with auto-reset circuits (and ESP32-S3 native USB) enter download mode by themselves; otherwise hold BOOT while pressing RESET.",
+      "connectedHint": "The connected board will be disconnected and flashed through the same port.",
+      "done": "{chip} flashed and verified. The board is restarting.",
+      "confirmText": "This writes {n} image(s) to the ESP32's flash."
+    }
   },
   "can": {
     "notConnected": "Connect to the autopilot to reach the DroneCAN devices on its CAN bus.",

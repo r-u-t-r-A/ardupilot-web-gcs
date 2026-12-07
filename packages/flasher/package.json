@@ -11,5 +11,8 @@
   },
   "scripts": {
     "catalog": "tsx scripts/catalog.ts"
+  },
+  "devDependencies": {
+    "@types/w3c-web-usb": "^1.0.14"
   }
 }
