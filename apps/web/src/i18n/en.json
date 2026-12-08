@@ -271,11 +271,20 @@
       "warning": "Motors will spin. Remove the propellers and keep clear of the vehicle.",
       "throttle": "Throttle",
       "duration": "Duration",
-      "order": "Motors are tested in ArduPilot's test order: A is usually front right, then clockwise.",
+      "order": "Buttons test one motor at a time in ArduPilot's test order (A, B, C…). The letter and motor number match the diagram and the ArduPilot wiki. Click a motor in the diagram to test it.",
       "motor": "Motor {m}",
       "all": "All in sequence",
       "stop": "Stop",
-      "armed": "Disarm the vehicle to test motors."
+      "armed": "Disarm the vehicle to test motors.",
+      "testButton": "Test {l}: motor {n}",
+      "testServo": "Test {l}: tail servo",
+      "servoShort": "Tail servo",
+      "motorShort": "Motor {n}",
+      "outShort": "OUT {n}",
+      "noOut": "no output",
+      "outputs": "Outputs",
+      "resultMotor": "Motor {n} ({l})",
+      "resultServo": "Tail servo ({l})"
     },
     "accel": {
       "title": "Accelerometer calibration",
@@ -366,6 +375,24 @@
       "ekfTitle": "EKF position sources",
       "ekfIntro": "To hold position on optical flow without GPS, ArduPilot's guide sets EK3_SRC1_VELXY to OpticalFlow, EK3_SRC1_POSXY to None and usually EK3_SRC1_POSZ to the rangefinder or barometer.",
       "arspdGate": "Airspeed support is turned off (ARSPD_ENABLE = 0). Set it to Enabled, write, reboot, then refresh the parameters to choose the sensor type."
+    },
+    "motorDiagram": {
+      "front": "Front",
+      "cw": "clockwise",
+      "ccw": "counter-clockwise",
+      "numberKey": "motor number",
+      "letterKey": "test order",
+      "motor": "{l}: motor {n}",
+      "servo": "{l}: tail servo",
+      "output": "output {n}",
+      "noOutput": "no output assigned",
+      "alt": "{frame} motor layout, test letter and motor number: {motors}",
+      "title": "Motor layout",
+      "explain": "Numbers are motor numbers: motor n drives the output whose SERVOx_FUNCTION is Motor n. Letters are the motor test order. Both match the motor order diagrams in the ArduPilot wiki.",
+      "wiki": "Motor order diagrams (ArduPilot wiki)",
+      "preview": "Preview of the change waiting in the pending bar. Write it and reboot to apply it.",
+      "none": "No motor diagram for this frame class and type (helicopters, single/coaxial copters and scripted frames have none).",
+      "unset": "Set the frame class to see its motor layout."
     }
   },
   "sensor": {

@@ -12,3 +12,4 @@ export * from './can.ts';
 export * from './tuning.ts';
 export * from './mission.ts';
 export * from './logs.ts';
+export * from './motors.ts';

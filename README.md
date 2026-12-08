@@ -46,6 +46,9 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
     monitor (with a voltage/current calibration helper), serial ports.
   - ESC calibration (not offered for DShot ESCs).
   - Motor test, which requires confirming that the propellers are off.
+  - Motor diagrams on the frame and motor test screens, drawn from ArduPilot's own frame layouts
+    like the wiki's motor order diagrams: motor numbers, test letters and spin direction. Motor
+    test buttons show the letter, motor number and output, and the diagram shows which motor spins.
   - Every form stages its changes in the shared write-with-read-back flow.
 
 - **Phase 5 (in progress):** firmware flashing through the ArduPilot bootloader.
@@ -133,12 +136,30 @@ npm run bridge -- --tcp 127.0.0.1:5760      # SITL's TCP port
 
 Then connect to `ws://127.0.0.1:8765`.
 
-**No hardware?** Run a fake ArduCopter and connect through the bridge:
+### No hardware? Use the simulated vehicle
+
+There is no built-in "virtual mode" like Betaflight Configurator's. Instead, `tools/mock-vehicle`
+is a simulated ArduCopter (the one the tests use), and the app connects to it like a real
+vehicle. Run each command in its own terminal:
 
 ```sh
-npm run mock -- 5760
-npm run bridge -- --tcp 127.0.0.1:5760
+npm run mock -- 5760                       # fake ArduCopter on TCP port 5760
+npm run bridge -- --tcp 127.0.0.1:5760     # WebSocket ws://127.0.0.1:8765 <-> the mock
+npm run dev                                # the app on http://localhost:5173
 ```
+
+Open http://localhost:5173, pick **WebSocket** in the connection bar (the address is already
+`ws://127.0.0.1:8765`) and press *Connect*. Every screen works:
+- parameters, flight data, setup and calibrations, motor test, mission read/write, log download,
+  DroneCAN and firmware flashing;
+- the mock simulates the vehicle's responses. Nothing physical moves.
+
+For example, on **Setup → Frame**, pick another frame class or type: the motor diagram previews
+it straight away. On **Setup → Motor test**, tick the propellers checkbox and click a motor: the
+simulated outputs respond and the diagram shows which motor spins.
+
+The mock starts as a quad X with default parameters. It keeps the parameters you write until you
+restart `npm run mock`. Restart it to start from defaults again.
 
 ### Linux
 
