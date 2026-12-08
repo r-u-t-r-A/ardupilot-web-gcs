@@ -49,6 +49,7 @@ Install with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`: e2e tests use the installed C
 | `packages/mavlink/src/generated/*` | `npm run gen` (TS generator `packages/mavlink/scripts/generate.ts` from `packages/mavlink/definitions/*.xml`) |
 | `packages/flasher/catalog.json`, `boards.json` | `npm run catalog -w @gcs/flasher [-- manifest.json.gz]` (from firmware.ardupilot.org manifest) |
 | `packages/mission/src/mavcmd.json` | `npx tsx packages/mission/scripts/mavcmd.ts /path/to/MissionPlanner/mavcmd.xml` |
+| `packages/vehicle/src/motor-layout.json` | build ArduPilot's `examples/AP_Motors_test` (`./waf configure --board linux && ./waf build --target examples/AP_Motors_test`), run it with `p` into a file, then `npx tsx packages/vehicle/scripts/motor-layout.ts <file>` (same data as MP's `APMotorLayout.json`) |
 | `packages/dronecan/test/golden.json` | `venv/bin/python packages/dronecan/scripts/golden.py > packages/dronecan/test/golden.json` (venv with `pip install dronecan`) |
 | `packages/vehicle/test/fixtures/initial-params-golden.json` | `python3 packages/vehicle/scripts/initial-params-golden.py /path/to/MissionPlanner > packages/vehicle/test/fixtures/initial-params-golden.json` (needs mono + mcs) |
 | `packages/dflog/test/fixtures/copter-sitl.*` | copied from Mission Planner's `MissionPlannerTests/TestData` (pymavlink-decoded golden data; see its README) |
