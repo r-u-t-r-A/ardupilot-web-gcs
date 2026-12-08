@@ -146,7 +146,9 @@ test('real autopilot: setup pages (read-only: no calibration, no writes, no moto
   await visit('Battery monitor');
   log(`battery: ${(await page.locator('.prow').first().innerText()).split('\n').slice(0, 2).join(' ')} = ${await page.locator('.prow').first().locator('select option:checked').innerText()}`);
   await visit('Motor test');
-  log(`motor test buttons: ${(await page.getByRole('button', { name: /^Motor [A-Z]$/ }).allInnerTexts()).join(', ')}`);
+  const motorButtons = page.getByRole('button', { name: /^Test [A-Z]: / });
+  log(`motor test buttons: ${(await motorButtons.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).join(', ')}`);
+  log(`motor diagram: ${(await page.locator('.motor-diagram svg').count()) ? await page.locator('.motor-diagram svg').getAttribute('aria-label') : 'none'}`);
   await visit('Accelerometer');
   log(`accel: ${(await page.locator('dl').innerText()).replace(/\n/g, ' ')}`);
   await page.screenshot({ path: 'e2e/screenshots/hw-setup.png' });

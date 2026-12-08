@@ -23,12 +23,24 @@ test('step list shows what needs doing; frame and orientation', async ({ page },
   // Frame class dropdown from the docs; a change is staged, then written with read-back
   const frameClass = page.locator('.prow', { hasText: 'FRAME_CLASS' }).locator('select');
   await expect(frameClass.locator('option', { hasText: '1: Quad' })).toHaveCount(1);
+  // Motor diagram for quad X (FRAME_TYPE 1), numbered and lettered like the wiki
+  const diagram = page.locator('.motor-diagram');
+  await expect(diagram.locator('.motor')).toHaveCount(4);
+  await expect(diagram.locator('[data-letter="A"]')).toHaveAttribute('data-motor', '1');
+  await expect(diagram.locator('[data-letter="B"]')).toHaveAttribute('data-motor', '4');
+  await expect(page.getByText('Preview of the change waiting in the pending bar.')).toHaveCount(0);
   await frameClass.selectOption('2'); // Hexa
   await expect(pendingBar(page)).toContainText('1 change not written yet');
+  // The staged class is previewed before it is written
+  await expect(diagram.locator('.motor')).toHaveCount(6);
+  await expect(diagram.locator('[data-letter="A"]')).toHaveAttribute('data-motor', '5'); // hexa X: front right is motor 5
+  await expect(page.getByText('Preview of the change waiting in the pending bar.')).toBeVisible();
   await page.screenshot({ path: `e2e/screenshots/setup-frame-${info.project.name}.png` });
   await pendingBar(page).getByRole('button', { name: 'Write 1 change' }).click();
   await expect(pendingBar(page)).toHaveCount(0);
   await expect(page.getByText('Some written parameters only take effect after a reboot.')).toBeVisible();
+  await expect(page.getByText('Preview of the change waiting in the pending bar.')).toHaveCount(0);
+  await expect(diagram.locator('.motor')).toHaveCount(6);
   await frameClass.selectOption('1');
   await pendingBar(page).getByRole('button', { name: 'Write 1 change' }).click();
   await expect(pendingBar(page)).toHaveCount(0);
@@ -85,16 +97,31 @@ test('flight modes follow the mode switch', async ({ page }) => {
   await expect(page.locator('.modes-top')).toContainText('STABILIZE');
 });
 
-test('motor test needs the propellers-off confirmation and spins one motor', async ({ page }) => {
+test('motor test needs the propellers-off confirmation and spins one motor', async ({ page }, info) => {
   await openSetup(page, 'Motor test');
-  const motorC = page.getByRole('button', { name: 'Motor C' });
-  await expect(page.getByRole('button', { name: /^Motor [A-Z]$/ })).toHaveCount(4); // FRAME_CLASS 1 = quad
+  // Quad X: test order A-D is clockwise from front right = motors 1, 4, 2, 3 (wiki diagram)
+  const buttons = page.getByRole('button', { name: /^Test [A-Z]: motor \d+$/ });
+  await expect(buttons).toHaveCount(4);
+  expect(await buttons.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual([
+    'Test A: motor 1', 'Test B: motor 4', 'Test C: motor 2', 'Test D: motor 3',
+  ]);
+  const motorC = page.getByRole('button', { name: 'Test C: motor 2' });
+  await expect(motorC).toContainText('OUT 2'); // SERVO2_FUNCTION = Motor 2
   await expect(motorC).toBeDisabled();
   await page.getByLabel('I have removed the propellers').check();
   await motorC.click();
-  await expect(page.getByText('Motor C: accepted')).toBeVisible();
+  await expect(page.getByText('Motor 2 (C): accepted')).toBeVisible();
+  // ArduPilot spins motor 2 for step C, on output 2; the diagram shows which motor turns
   await expect(page.locator('.out').nth(2).locator('.us')).toHaveText('1050'); // 5 %
   await expect(page.locator('.out').nth(0).locator('.us')).toHaveText('1000');
+  const diagram = page.locator('.motor-diagram');
+  await expect(diagram.locator('[data-motor="2"]')).toHaveClass(/active/);
+  await expect(diagram.locator('.motor.active')).toHaveCount(1);
+  await page.screenshot({ path: `e2e/screenshots/setup-motors-${info.project.name}.png` });
+  // Clicking a motor in the diagram tests it
+  await diagram.locator('[data-letter="D"] .disc').click();
+  await expect(page.getByText('Motor 3 (D): accepted')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop' }).click();
 });
 
 test('ESC calibration not offered for DShot; battery, serial and failsafe forms', async ({ page }) => {

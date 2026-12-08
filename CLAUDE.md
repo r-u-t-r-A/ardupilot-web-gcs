@@ -168,6 +168,11 @@ Key design rules. Most were learned from bugs; keep them:
   (onboard calibration, device ids decoded), radio calibration, servo outputs, flight modes,
   failsafes, battery (with a calibration helper), serial ports, rangefinder, airspeed, optical
   flow, ESC calibration, motor test. The step list shows what still needs doing.
+  - Frame and motor test show a motor diagram (`components/setup/MotorDiagram.vue`) drawn from
+    ArduPilot's own layouts (`packages/vehicle/src/motors.ts`), like the wiki's motor order
+    diagrams: motor numbers, test letters, spin direction. The frame screen previews staged
+    edits. Motor test buttons name both the letter (`MAV_CMD_DO_MOTOR_TEST` param1 is the test
+    order, not the output) and the motor number, and the diagram shows which motor spins.
 - **Tuning:** MP's initial parameter calculator (exact port), basic sliders, extended PIDs
   with "lock pitch to roll". Multicopter and QuadPlane only.
 - **Plan:** map editing (click to add, drag to move), mission table with per-command labels,
