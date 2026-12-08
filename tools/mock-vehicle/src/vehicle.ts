@@ -3,7 +3,7 @@ import {
   ACCELCAL_VEHICLE_POS, COPTER_MODE, MAG_CAL_STATUS, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
   MAV_TYPE, MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
-import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
+import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, motorLayout, motorOutputs, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
 import { copterParams, type MockParam } from './params.ts';
 import { demoCanBus, type SimCanBus } from './canbus.ts';
 
@@ -606,13 +606,24 @@ export class SimVehicle {
     const mt = this.motorTest;
     const elapsed = mt ? (Date.now() - mt.start) / 1000 : 0;
     if (mt && elapsed >= mt.seconds * mt.count) this.motorTest = undefined;
-    const testing = this.motorTest ? mt!.first + Math.floor(elapsed / mt!.seconds) : 0; // 1-based output under test
+    const step = this.motorTest ? mt!.first + Math.floor(elapsed / mt!.seconds) : 0; // test sequence: 1 = motor A
+    const testing = step ? this.testOutput(step) : 0; // 1-based output under test
     const motor = (n: number) => (this.armed ? Math.round(1150 + 40 * Math.sin(t * 2 + n)) : testing === n + 1 ? mt!.pwm : 1000);
     this.send('SERVO_OUTPUT_RAW', {
       time_usec: Math.round(t * 1e6) >>> 0, port: 0,
       servo1_raw: motor(0), servo2_raw: motor(1), servo3_raw: motor(2), servo4_raw: motor(3),
       servo5_raw: 0, servo6_raw: 0, servo7_raw: 0, servo8_raw: 0,
     });
+  }
+
+  /**
+   * The output a motor test step drives. As in AP_MotorsMatrix::_output_test_seq, step n is the
+   * motor whose test order is n (quad X: C = motor 2), output on the SERVOx with that Motor function.
+   */
+  private testOutput(step: number): number {
+    const layout = motorLayout(this.param('FRAME_CLASS') ?? 0, this.param('FRAME_TYPE') ?? 0);
+    const motor = layout?.motors.find((m) => m.testOrder === step)?.number ?? step;
+    return motorOutputs((n) => this.param(n), [motor]).get(motor) ?? 0;
   }
 
   private slow(): void {

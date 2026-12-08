@@ -96,13 +96,15 @@ describe('compass calibration', () => {
 });
 
 describe('motor test', () => {
-  it('spins the requested output for the requested time', async () => {
+  it('spins the motor at the requested test step for the requested time', async () => {
     const { link } = setup();
     await until(() => link.vehicle !== null);
+    // Quad X: step C (3) is motor 2, on output 2 (SERVO2_FUNCTION = Motor 2)
     expect(await link.cal.motorTest(3, 7, 1)).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
-    await until(() => link.vehicle!.servo[2] === 1070);
+    await until(() => link.vehicle!.servo[1] === 1070);
     expect(link.vehicle!.servo[0]).toBe(1000);
-    await until(() => link.vehicle!.servo[2] === 1000, 3000);
+    expect(link.vehicle!.servo[2]).toBe(1000);
+    await until(() => link.vehicle!.servo[1] === 1000, 3000);
   });
 
   it('runs a sequence and is refused while armed', async () => {
@@ -110,7 +112,7 @@ describe('motor test', () => {
     await until(() => link.vehicle !== null);
     await link.cal.motorTest(1, 5, 0.3, 4);
     await until(() => link.vehicle!.servo[0] === 1050);
-    await until(() => link.vehicle!.servo[3] === 1050, 3000);
+    await until(() => link.vehicle!.servo[2] === 1050, 3000); // step D = motor 3
     await link.arm(true, true);
     expect(await link.cal.motorTest(1, 5, 1)).toBe(MAV_RESULT.MAV_RESULT_FAILED);
   });
