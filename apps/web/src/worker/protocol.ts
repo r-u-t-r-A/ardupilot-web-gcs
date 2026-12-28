@@ -15,6 +15,8 @@ export interface LinkApi {
   arm(arm: boolean, force?: boolean): number;
   setMode(customMode: number): number;
   command(command: number, params: number[]): number;
+  /** Run one of VEHICLE_ACTIONS; null = sent, but the message has no acknowledgement. */
+  runAction(id: string, value?: number | string): number | null;
   refreshParams(): void;
   /** Resolves with the value the autopilot confirmed; rejects if it was not stored. */
   setParam(name: string, value: number): Param;

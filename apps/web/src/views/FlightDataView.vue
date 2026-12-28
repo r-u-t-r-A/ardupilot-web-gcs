@@ -8,14 +8,15 @@ import FlightMap from '../components/flight/FlightMap.vue';
 import FlightControls from '../components/flight/FlightControls.vue';
 import QuickValues from '../components/flight/QuickValues.vue';
 import RcServoBars from '../components/flight/RcServoBars.vue';
+import ActionsPanel from '../components/flight/ActionsPanel.vue';
 import MessagesPanel from '../components/MessagesPanel.vue';
 
 const link = useLinkStore();
 const flight = useFlightStore();
 const ps = useParamsStore();
 const vehicle = computed(() => link.vehicle);
-const tab = ref<'messages' | 'rc' | 'servo'>('messages');
-const tabs = ['messages', 'rc', 'servo'] as const;
+const tab = ref<'messages' | 'actions' | 'rc' | 'servo'>('messages');
+const tabs = ['messages', 'actions', 'rc', 'servo'] as const;
 </script>
 
 <template>
@@ -41,6 +42,7 @@ const tabs = ['messages', 'rc', 'servo'] as const;
           </button>
         </div>
         <MessagesPanel v-if="tab === 'messages'" class="panel" bare />
+        <ActionsPanel v-else-if="tab === 'actions'" class="panel" />
         <RcServoBars v-else class="panel" :kind="tab" :vehicle="vehicle" :params="ps.params" :meta="ps.meta" />
       </section>
     </div>

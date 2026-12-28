@@ -164,6 +164,10 @@ Key design rules. Most were learned from bugs; keep them:
 - **Flight Data:** canvas HUD (device-pixel sharp), MapLibre map (Esri satellite / OSM, tiles
   cached by the service worker), arm/disarm and mode, pre-arm status with "check now", quick
   values (EKF/vibration thresholds), RC/servo bars labelled from parameters.
+  - Actions tab (`components/flight/ActionsPanel.vue`): MP's Actions tab, but the user picks which
+    actions are shown (saved in the settings store). The catalogue is data in
+    `packages/vehicle/src/actions.ts`; add an action there plus its `flight.action.*` text.
+    Every `danger` action must have `confirm` and stay out of the defaults.
 - **Setup:** frame and board orientation, accelerometer (6-position + level), compass
   (onboard calibration, device ids decoded), radio calibration, servo outputs, flight modes,
   failsafes, battery (with a calibration helper), serial ports, rangefinder, airspeed, optical
@@ -214,6 +218,7 @@ Key design rules. Most were learned from bugs; keep them:
   SiK radio configuration, joystick, MAVLink inspector/terminal, MAVFTP file browser,
   CubeID, compass-motor calibration, FFT setup, helicopter setup, antenna tracker, plane and
   rover tuning screens, user-defined parameter lists.
+- **Actions not ported from MP:** resume mission, set loiter radius, mount mode, raw sensor view.
 - **Protocol features:** MAVLink 2 signing (signed frames are accepted, but signatures are not
   verified or produced), external-flash (`extf`) images, DroneCAN over CAN FD and SLCAN,
   DroneCAN dynamic node allocation, multiple vehicles on one link.
