@@ -1,4 +1,4 @@
-import type { CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, StatusText, WireMissionItem } from '@gcs/vehicle';
+import type { AlertSettings, AlertSnapshot, CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, StatusText, WireMissionItem } from '@gcs/vehicle';
 import type { BusNode, CanLog, CanParam, GetSetResponse, ParamValue, UpdateProgress } from '@gcs/dronecan';
 
 export interface CanSnapshot {
@@ -17,6 +17,9 @@ export interface LinkApi {
   command(command: number, params: number[]): number;
   /** Run one of VEHICLE_ACTIONS; null = sent, but the message has no acknowledgement. */
   runAction(id: string, value?: number | string): number | null;
+  /** Plain object (no Vue proxy). Kept across reconnects. */
+  setAlertSettings(settings: AlertSettings): void;
+  ackAlert(id: number): void;
   refreshParams(): void;
   /** Resolves with the value the autopilot confirmed; rejects if it was not stored. */
   setParam(name: string, value: number): Param;
@@ -70,6 +73,7 @@ export type FromWorker =
   | { t: 'text'; text: StatusText }
   | { t: 'params'; e: ParamEvent }
   | { t: 'cal'; s: CalState }
+  | { t: 'alerts'; snap: AlertSnapshot }
   | { t: 'can'; snap: CanSnapshot }
   | { t: 'canUpdate'; p: UpdateProgress }
   | { t: 'missionProgress'; p: MissionProgress & { dir: 'up' | 'down' } }

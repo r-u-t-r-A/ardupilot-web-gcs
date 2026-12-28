@@ -30,7 +30,8 @@ npm test                    # Vitest unit/integration tests (packages/*/test)
 npm run typecheck           # tsc for packages + vue-tsc for the app
 npm run build               # production PWA build -> apps/web/dist (static, base './', hash routing)
 npm run e2e                 # Playwright, uses the *system Chrome* (channel: 'chrome'); starts mock + bridge + dev server
-npm run mock -- 5760        # fake ArduCopter on TCP 5760 (like SITL); add --esp32 5770 for a fake ESP32 ROM loader
+npm run mock -- 5760        # fake ArduCopter on TCP 5760 (like SITL); add --esp32 5770 for a fake ESP32 ROM loader,
+                            # --plane 5790 for a fake ArduPlane already in cruise
 npm run bridge -- --tcp 127.0.0.1:5760          # WebSocket ws://127.0.0.1:8765 <-> TCP
 npm run bridge -- --udp 14550                   # <-> UDP (MAVProxy/SITL --out)
 npm run bridge -- --serial /dev/ttyACM0         # <-> serial port (Linux/macOS); reopens it after reboots
@@ -65,7 +66,7 @@ packages/
   transport/   Transport interface (like MP's ICommsSerial): WebSerial, WebSocket
   vehicle/     GcsLink (one connection): vehicle state, heartbeat, command queue, params
                (MAVFTP param.pck + PARAM_REQUEST_LIST fallback), MAVFTP client, calibrations,
-               missions, CAN forwarding, initial-tuning calculator, .param files
+               missions, alerts (abnormal flight detectors), CAN forwarding, initial-tuning calculator, .param files
   param-meta/  apm.pdef.xml parser + version-matched doc URLs (autotest.ardupilot.org)
   flasher/     .apj parser, ArduPilot serial bootloader (port of MP Uploader.cs), firmware catalogue
   mission/     mission items, command labels (from MP mavcmd.xml), .waypoints/.plan files, geo
@@ -132,6 +133,8 @@ Key design rules. Most were learned from bugs; keep them:
     `navigator.usb` whose control transfers reach a `SimDfuDevice` in the test process
     (`page.exposeFunction`). ESP32 tests go through a second bridge (ws 8797) to the mock's
     ESP32 ROM loader, which stays in download mode because DTR/RTS can't travel over TCP.
+  - `e2e/alerts.spec.ts` uses the plane mock through its own bridge (`PLANE_BRIDGE`, ws 8796); the
+    `SIM_ENGINE_MUL` parameter reduces its thrust, as in SITL.
 - **Real hardware (`e2e-hw/`, opt-in):** must stay **read-only**: never arm, change mode,
   calibrate or spin motors. The single exception is writing `DISARM_DELAY` + 1 and
   restoring it.
@@ -168,6 +171,18 @@ Key design rules. Most were learned from bugs; keep them:
     actions are shown (saved in the settings store). The catalogue is data in
     `packages/vehicle/src/actions.ts`; add an action there plus its `flight.action.*` text.
     Every `danger` action must have `confirm` and stay out of the defaults.
+- **Alerts:** warns about abnormal flight behaviour (issue #4). `packages/vehicle/src/alerts/`:
+  - A detector is a pure function over recent samples and a baseline; `AlertEngine` does the
+    timing (hold, hysteresis, cooldown, reset on mode change/disarm) using sample time only. It
+    runs in the link worker, so it works with any view open.
+  - The baseline is frozen while a deviation lasts, or the fault would become the new normal and
+    the alert would clear by itself. After a recovery the pre-fault baseline is reused.
+  - First detector: throttle vs airspeed (plane only). "Same airspeed/throttle" is matched
+    one-sided, because a severe thrust loss raises throttle *and* lowers airspeed. Level flight is
+    judged on 5 s averages, or gusts would blind it. Both were found in SITL.
+  - To add one: write a `Detector`, add it to `DETECTORS`, and add its `alerts.*` texts
+    (`detector.<id>`, and `title`, `text`, `voice` per code).
+  - Voice: `apps/web/src/speech.ts` (one message at a time, global mute in the status bar).
 - **Setup:** frame and board orientation, accelerometer (6-position + level), compass
   (onboard calibration, device ids decoded), radio calibration, servo outputs, flight modes,
   failsafes, battery (with a calibration helper), serial ports, rangefinder, airspeed, optical
@@ -242,7 +257,7 @@ Key design rules. Most were learned from bugs; keep them:
 - **Real-hardware coverage:** tested read-only against ArduCopter 4.7.1 (Here4FC) over a serial
   radio link: connect, parameters (write + restore of one parameter), flight data, setup
   pages, tuning calculator, firmware detection, DroneCAN listing, mission read.
-  **Not yet exercised on real hardware:** log list/download, any flashing (serial bootloader, STM32 DFU, ESP32), calibrations, motor test, ESC calibration,
+  **Not yet exercised on real hardware:** alerts (SITL ArduPlane 4.7.3 only), log list/download, any flashing (serial bootloader, STM32 DFU, ESP32), calibrations, motor test, ESC calibration,
   mission upload, DroneCAN parameter writes and updates, live sensor readings. These are
   covered only by the simulators.
 - **Bundle size:** MapLibre adds about 285 KB gzipped (lazy-loaded with the map screens). The

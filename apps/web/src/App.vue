@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { isWebSerialSupported } from '@gcs/transport';
 import ConnectionBar from './components/ConnectionBar.vue';
+import { useAlertsStore } from './stores/alerts.ts';
 import StatusBar from './components/StatusBar.vue';
+
+useAlertsStore(); // runs with every view: sends the settings to the worker and speaks
 
 const serialOk = isWebSerialSupported();
 const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
@@ -11,6 +14,7 @@ const nav = [
   { key: 'tuning', to: '/tuning' },
   { key: 'parameters', to: '/parameters' },
   { key: 'flightData', to: '/flight' },
+  { key: 'alerts', to: '/alerts' },
   { key: 'plan', to: '/plan' },
   { key: 'logs', to: '/logs' },
   { key: 'firmware', to: '/firmware' },

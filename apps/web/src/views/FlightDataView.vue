@@ -9,14 +9,18 @@ import FlightControls from '../components/flight/FlightControls.vue';
 import QuickValues from '../components/flight/QuickValues.vue';
 import RcServoBars from '../components/flight/RcServoBars.vue';
 import ActionsPanel from '../components/flight/ActionsPanel.vue';
+import AlertBanner from '../components/flight/AlertBanner.vue';
+import AlertsPanel from '../components/flight/AlertsPanel.vue';
+import { useAlertsStore } from '../stores/alerts.ts';
 import MessagesPanel from '../components/MessagesPanel.vue';
 
 const link = useLinkStore();
 const flight = useFlightStore();
+const alerts = useAlertsStore();
 const ps = useParamsStore();
 const vehicle = computed(() => link.vehicle);
-const tab = ref<'messages' | 'rc' | 'servo'>('messages');
-const tabs = ['messages', 'rc', 'servo'] as const;
+const tab = ref<'messages' | 'alerts' | 'rc' | 'servo'>('messages');
+const tabs = ['messages', 'alerts', 'rc', 'servo'] as const;
 </script>
 
 <template>
@@ -28,7 +32,10 @@ const tabs = ['messages', 'rc', 'servo'] as const;
       <ActionsPanel />
     </div>
     <div class="right">
-      <FlightMap class="flight-map" :vehicle="vehicle" :track="flight.track" @clear-track="flight.clearTrack()" />
+      <div class="map-box">
+        <FlightMap class="flight-map" :vehicle="vehicle" :track="flight.track" @clear-track="flight.clearTrack()" />
+        <AlertBanner class="over-map" />
+      </div>
       <section class="card bottom">
         <div class="tabs" role="tablist">
           <button
@@ -39,10 +46,11 @@ const tabs = ['messages', 'rc', 'servo'] as const;
             :class="{ active: tab === t }"
             @click="tab = t"
           >
-            {{ $t(`flight.tab.${t}`) }}
+            {{ $t(`flight.tab.${t}`) }}<template v-if="t === 'alerts' && alerts.active.length"> ({{ alerts.active.length }})</template>
           </button>
         </div>
         <MessagesPanel v-if="tab === 'messages'" class="panel" bare />
+        <AlertsPanel v-else-if="tab === 'alerts'" class="panel" />
         <RcServoBars v-else class="panel" :kind="tab" :vehicle="vehicle" :params="ps.params" :meta="ps.meta" />
       </section>
     </div>
@@ -70,8 +78,22 @@ const tabs = ['messages', 'rc', 'servo'] as const;
   gap: 0.75rem;
   min-height: 0;
 }
+.map-box {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .flight-map {
   flex: 1;
+}
+.over-map {
+  position: absolute;
+  top: 3.25rem;
+  left: 0.5rem;
+  right: 3.5rem;
+  z-index: 2;
 }
 .bottom {
   flex: none;

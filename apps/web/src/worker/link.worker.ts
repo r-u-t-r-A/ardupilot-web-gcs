@@ -3,7 +3,7 @@
  * All MAVLink parsing and vehicle logic runs here, off the UI thread. The UI gets one
  * state snapshot per frame at most, no matter how fast telemetry arrives.
  */
-import { CanForwarder, GcsLink, runAction, type LogEntry } from '@gcs/vehicle';
+import { AlertEngine, CanForwarder, GcsLink, monitorAlerts, runAction, type LogEntry } from '@gcs/vehicle';
 import { DroneCanGcs } from '@gcs/dronecan';
 import type { FromWorker, LinkMethod, ToWorker } from './protocol.ts';
 
@@ -18,6 +18,14 @@ const scheduleSnapshot = () => {
     snapshotTimer = undefined;
     post({ t: 'snap', snap: link.snapshot() });
   }, SNAPSHOT_INTERVAL_MS);
+};
+
+/** Outlives reconnects: it holds the settings and the history of alerts. */
+const alerts = new AlertEngine();
+const postAlerts = () => post({ t: 'alerts', snap: alerts.snapshot() });
+const resetAlerts = () => {
+  alerts.reset();
+  postAlerts();
 };
 
 let link = createLink();
@@ -39,13 +47,15 @@ function createCan(l: GcsLink) {
 }
 
 function createLink(): GcsLink {
-  return new GcsLink({
+  const l = new GcsLink({
     send: (bytes) => post({ t: 'tx', bytes }, [bytes.buffer]),
     onChange: scheduleSnapshot,
     onStatusText: (text) => post({ t: 'text', text }),
     onParams: (e) => post({ t: 'params', e }),
     onCal: (s) => post({ t: 'cal', s }),
   });
+  monitorAlerts(l, alerts, postAlerts);
+  return l;
 }
 
 const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
@@ -53,6 +63,11 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   setMode: (mode: number) => link.setMode(mode),
   command: (cmd: number, params: number[]) => link.command(cmd, params),
   runAction: (id: string, value?: number | string) => runAction(link, id, value),
+  setAlertSettings: async (s: unknown) => alerts.configure(s),
+  ackAlert: async (id: number) => {
+    alerts.ack(id);
+    postAlerts();
+  },
   refreshParams: async () => void link.params.fetchAll(),
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),
@@ -108,6 +123,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
       link.stop();
       can.fwd.stop(false);
       can.gcs.stop();
+      resetAlerts();
       link = createLink();
       can = createCan(link);
       link.start();
@@ -117,6 +133,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
       can.fwd.stop(false);
       can.gcs.stop();
       link.stop();
+      resetAlerts();
       break;
     case 'rx':
       link.receive(m.bytes);

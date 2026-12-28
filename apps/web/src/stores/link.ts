@@ -7,6 +7,7 @@ import { useParamsStore } from './params.ts';
 import { useCalStore } from './cal.ts';
 import { useDroneCanStore } from './dronecan.ts';
 import { useLogsStore } from './logs.ts';
+import { useAlertsStore } from './alerts.ts';
 import { useMissionStore } from './mission.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -50,6 +51,9 @@ export const useLinkStore = defineStore('link', () => {
           break;
         case 'cal':
           useCalStore().state = m.s;
+          break;
+        case 'alerts':
+          useAlertsStore().onSnapshot(m.snap);
           break;
         case 'can':
           useDroneCanStore().snap = m.snap;

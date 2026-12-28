@@ -1,7 +1,7 @@
 import { demoFlightLog } from './dataflash.ts';
 import {
   ACCELCAL_VEHICLE_POS, COPTER_MODE, MAG_CAL_STATUS, MAV_AUTOPILOT, MAV_CMD, MAV_MODE_FLAG, MAV_PROTOCOL_CAPABILITY, MAV_RESULT, MAV_SEVERITY, MAV_STATE,
-  MAV_TYPE, MESSAGE_IDS, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
+  MAV_TYPE, MESSAGE_IDS, PLANE_MODE, MavlinkParser, MavlinkSerializer, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
 import { FTP_MAX_DATA, FtpErr, FtpOp, decodeFtp, encodeFtp, motorLayout, motorOutputs, packParams, storedValue, type FtpPacket } from '@gcs/vehicle';
 import { copterParams, type MockParam } from './params.ts';
@@ -12,6 +12,11 @@ const HOME: [number, number] = [-35.363261, 149.16523];
 
 export interface SimVehicleOptions {
   send(bytes: Uint8Array): void;
+  /**
+   * A fixed-wing instead of a copter: starts armed, cruising level at 18 m/s and 50 % throttle.
+   * Lowering SIM_ENGINE_MUL (as in ArduPilot SITL) makes it need more throttle for the same speed.
+   */
+  plane?: boolean;
   sysid?: number;
   /** Ignore this many COMMAND_LONGs before answering (exercises GCS retries). */
   dropCommands?: number;
@@ -73,8 +78,8 @@ export class SimVehicle {
   missionCurrent = 0;
   /** Safety switch state (SET_MODE with the safety flag); undefined = never set. */
   safetyOn?: boolean;
-  readonly params: MockParam[] = copterParams();
-  private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
+  readonly params: MockParam[];
+  private paramIndex: Map<string, number>;
   private ftpFile?: Uint8Array;
   readonly canBus: SimCanBus;
   /** Stored missions by mission type (0 mission, 1 fence, 2 rally); positions as *1e7 ints like ArduPilot. */
@@ -103,6 +108,12 @@ export class SimVehicle {
   constructor(private readonly opts: SimVehicleOptions) {
     this.serializer = new MavlinkSerializer(opts.sysid ?? 1, 1);
     this.dropCommands = opts.dropCommands ?? 0;
+    this.params = copterParams(opts.plane);
+    this.paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
+    if (opts.plane) {
+      this.armed = true;
+      this.customMode = PLANE_MODE.PLANE_MODE_CRUISE;
+    }
     this.canBus = opts.canBus ?? demoCanBus();
     this.canBus.tap = (f) => {
       if (this.canForwardBus !== 1 || Date.now() > this.canForwardUntil) return;
@@ -127,9 +138,9 @@ export class SimVehicle {
   private banner(): void {
     if (Date.now() - this.lastBanner < 500) return; // one GCS connecting sends several stream requests at once
     this.lastBanner = Date.now();
-    this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'ArduCopter V4.6.0 (mock)');
+    this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, `${this.opts.plane ? 'ArduPlane' : 'ArduCopter'} V4.6.0 (mock)`);
     this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Here4FC 00330039 31335108 34343730'); // board name + serial, as ArduPilot sends
-    this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, 'Frame: QUAD/X');
+    this.statustext(MAV_SEVERITY.MAV_SEVERITY_INFO, this.opts.plane ? 'Airspeed 1 healthy' : 'Frame: QUAD/X');
   }
 
   stop(): void {
@@ -325,7 +336,7 @@ export class SimVehicle {
       case MAV_CMD.MAV_CMD_DO_REPOSITION:
         // A position doesn't fit COMMAND_LONG's floats: ArduPilot takes this one as COMMAND_INT only
         if (frame === undefined) return this.ack(c.command, MAV_RESULT.MAV_RESULT_COMMAND_INT_ONLY);
-        if (c.param2 & 1) this.customMode = COPTER_MODE.COPTER_MODE_GUIDED;
+        if (c.param2 & 1) this.customMode = this.opts.plane ? PLANE_MODE.PLANE_MODE_GUIDED : COPTER_MODE.COPTER_MODE_GUIDED;
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.heartbeat();
         return;
@@ -612,7 +623,7 @@ export class SimVehicle {
 
   private heartbeat(): void {
     this.send('HEARTBEAT', {
-      type: MAV_TYPE.MAV_TYPE_QUADROTOR,
+      type: this.opts.plane ? MAV_TYPE.MAV_TYPE_FIXED_WING : MAV_TYPE.MAV_TYPE_QUADROTOR,
       autopilot: MAV_AUTOPILOT.MAV_AUTOPILOT_ARDUPILOTMEGA,
       base_mode: MAV_MODE_FLAG.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | (this.armed ? MAV_MODE_FLAG.MAV_MODE_FLAG_SAFETY_ARMED : 0),
       custom_mode: this.customMode,
@@ -624,7 +635,7 @@ export class SimVehicle {
     const t = (Date.now() - this.t0) / 1000;
     this.send('ATTITUDE', {
       time_boot_ms: Math.round(t * 1000),
-      roll: 0.25 * Math.sin(t), pitch: 0.15 * Math.sin(t * 0.7), yaw: ((t * 0.3) % (2 * Math.PI)) - Math.PI,
+      roll: (this.opts.plane ? 0.05 : 0.25) * Math.sin(t), pitch: 0.15 * Math.sin(t * 0.7), yaw: ((t * 0.3) % (2 * Math.PI)) - Math.PI,
     });
     // Sticks moving slowly; ch5 = flight mode switch, ch7 = a 2-position switch
     const stick = (phase: number) => Math.round(1500 + 400 * Math.sin(t * 0.8 + phase));
@@ -661,15 +672,19 @@ export class SimVehicle {
 
   private slow(): void {
     const t = (Date.now() - this.t0) / 1000;
+    const altRel = this.opts.plane ? 100 : 0;
     const lat = HOME[0] + 0.0002 * Math.sin(t / 10);
     const lon = HOME[1] + 0.0002 * Math.cos(t / 10);
     this.send('GLOBAL_POSITION_INT', {
       time_boot_ms: Math.round(t * 1000), lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7),
-      alt: 584_000, relative_alt: 0, hdg: Math.round(((t * 17) % 360) * 100),
+      alt: 584_000 + altRel * 1000, relative_alt: altRel * 1000, hdg: Math.round(((t * 17) % 360) * 100),
     });
     this.send('GPS_RAW_INT', { fix_type: 3, satellites_visible: 14, eph: 80, lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7) });
-    this.send('VFR_HUD', { airspeed: 0, groundspeed: 0, alt: 584, climb: 0, throttle: this.armed ? 35 : 0, heading: Math.round((t * 17) % 360) });
-    const sensors = 0x3220fc0f; // includes BATTERY (bit 25) and PREARM_CHECK (bit 28)
+    const throttle = !this.armed ? 0 : this.opts.plane ? Math.min(100, Math.round(50 / Math.max(0.1, this.param('SIM_ENGINE_MUL') ?? 1))) : 35;
+    const speed = this.opts.plane ? 18 : 0;
+    this.send('VFR_HUD', { airspeed: speed, groundspeed: speed, alt: 584 + altRel, climb: 0, throttle, heading: Math.round((t * 17) % 360) });
+    const airspeedSensor = this.opts.plane && this.param('ARSPD_USE') ? 0x10 : 0;
+    const sensors = 0x3220fc0f | airspeedSensor; // includes BATTERY (bit 25) and PREARM_CHECK (bit 28)
     this.send('SYS_STATUS', {
       voltage_battery: 12_480 - Math.round(t), current_battery: this.armed ? 850 : 40, battery_remaining: 87,
       onboard_control_sensors_present: sensors, onboard_control_sensors_enabled: sensors,
