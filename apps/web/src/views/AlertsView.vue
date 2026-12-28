@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { detectorStatus, hasAirspeedSensor, type Detector, type NumberSetting } from '@gcs/vehicle';
+import EditInput from '../components/EditInput.vue';
 import { useAlertsStore } from '../stores/alerts.ts';
 import { useLinkStore } from '../stores/link.ts';
-import { muted, speak, speechBlocked, speechSupported } from '../speech.ts';
+import { speechBlocked, speechSupported, testVoice, voice } from '../speech.ts';
 
 const alerts = useAlertsStore();
 const link = useLinkStore();
@@ -16,7 +17,6 @@ function setNumber(d: Detector, s: NumberSetting, ev: Event) {
   const el = ev.target as HTMLInputElement;
   const values = alerts.settings[d.id].values;
   if (el.value !== '' && Number.isFinite(el.valueAsNumber)) values[s.key] = Math.min(s.max, Math.max(s.min, el.valueAsNumber));
-  el.value = String(values[s.key]);
 }
 </script>
 
@@ -26,8 +26,9 @@ function setNumber(d: Detector, s: NumberSetting, ev: Event) {
       <h2>{{ $t('alerts.heading') }}</h2>
       <p>{{ $t('alerts.intro') }}</p>
       <div class="voice">
-        <label class="check"><input v-model="muted" type="checkbox" :disabled="!speechSupported" /> {{ $t('alerts.mute') }}</label>
-        <button :disabled="!speechSupported || muted" @click="speak($t('alerts.voiceTest'))">{{ $t('alerts.testVoice') }}</button>
+        <label class="check"><input v-model="voice.muted" type="checkbox" :disabled="!speechSupported" /> {{ $t('alerts.mute') }}</label>
+        <button :disabled="!speechSupported || voice.muted" @click="testVoice($t('alerts.voiceTest'))">{{ $t('alerts.testVoice') }}</button>
+        <RouterLink to="/voice">{{ $t('voice.settings') }}</RouterLink>
         <span v-if="!speechSupported" class="warn">{{ $t('alerts.voiceUnsupported') }}</span>
         <span v-else-if="speechBlocked" class="warn">{{ $t('alerts.voiceBlocked') }}</span>
       </div>
@@ -56,7 +57,7 @@ function setNumber(d: Detector, s: NumberSetting, ev: Event) {
         <label v-for="s in d.settings" :key="s.key">
           {{ $t(`alerts.detector.${d.id}.settings.${s.key}`) }}
           <span class="num">
-            <input type="number" :min="s.min" :max="s.max" :step="s.step" :value="alerts.settings[d.id].values[s.key]" @change="setNumber(d, s, $event)" />
+            <EditInput type="number" :min="s.min" :max="s.max" :step="s.step" :value="alerts.settings[d.id].values[s.key]" @change="setNumber(d, s, $event)" />
             <span class="muted">{{ s.unit }}</span>
           </span>
         </label>
@@ -81,6 +82,9 @@ p {
   align-items: center;
   flex-wrap: wrap;
   gap: 1rem;
+}
+.voice a {
+  color: var(--accent);
 }
 .status {
   font-weight: 600;

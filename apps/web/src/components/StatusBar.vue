@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useLinkStore } from '../stores/link.ts';
 import { useAlertsStore } from '../stores/alerts.ts';
-import { muted, speechSupported } from '../speech.ts';
+import { speechBlocked, speechSupported, testVoice, voice } from '../speech.ts';
 import { versionString } from '../format.ts';
 
 const link = useLinkStore();
+const { t } = useI18n();
 const alerts = useAlertsStore();
+function toggleVoice() {
+  if (speechBlocked.value && !voice.muted) testVoice(t('voice.test')); // this click allows speech
+  else voice.muted = !voice.muted;
+}
 const status = computed(() => {
   if (link.connection !== 'connected') return 'disconnected';
   return link.snapshot?.status ?? 'waiting';
@@ -27,8 +33,8 @@ const statusKey = computed(() => (status.value === 'waiting' ? 'waiting_status' 
     <RouterLink v-if="alerts.active.length" to="/flight" class="alert-link" :class="{ error: alerts.active.some((a) => a.level === 'critical') }">
       ⚠ {{ $t('alerts.activeCount', alerts.active.length) }}
     </RouterLink>
-    <button v-if="speechSupported" class="mute" :aria-pressed="muted" :title="$t('alerts.mute')" @click="muted = !muted">
-      {{ muted ? $t('alerts.voiceOff') : $t('alerts.voiceOn') }}
+    <button v-if="speechSupported" class="mute" :class="{ blocked: speechBlocked && !voice.muted }" :aria-pressed="voice.muted" :title="$t('alerts.mute')" @click="toggleVoice">
+      {{ voice.muted ? $t('alerts.voiceOff') : speechBlocked ? $t('voice.blocked') : $t('alerts.voiceOn') }}
     </button>
   </footer>
 </template>
@@ -57,6 +63,7 @@ const statusKey = computed(() => (status.value === 'waiting' ? 'waiting_status' 
 .dot.lost { background: var(--error); }
 .alert-link { color: var(--warn); font-weight: 600; }
 .mute { margin-left: auto; padding: 0 0.5rem; font-size: 0.75rem; color: var(--muted); }
+.mute.blocked { color: var(--warn); }
 .warn { color: var(--warn); }
 .error, .alert-link.error { color: var(--error); }
 </style>

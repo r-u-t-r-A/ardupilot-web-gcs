@@ -206,7 +206,9 @@ export function copterParams(plane = false): MockParam[] {
     // Only what the plane features use; SIM_ENGINE_MUL is ArduPilot SITL's own "engine failure" parameter
     const over = new Map([['ARSPD_TYPE', 1], ['ARSPD_USE', 1]]);
     for (const e of list) if (over.has(e[0])) e[1] = over.get(e[0])!;
-    list.push(['THR_MAX', 100, I8], ['THR_MIN', 0, I8], ['TRIM_THROTTLE', 50, I8], ['AIRSPEED_CRUISE', 18, F], ['SIM_ENGINE_MUL', 1, F]);
+    list.push(['THR_MAX', 100, I8], ['THR_MIN', 0, I8], ['TRIM_THROTTLE', 50, I8], ['AIRSPEED_CRUISE', 18, F], ['AIRSPEED_MIN', 11, F], ['SIM_ENGINE_MUL', 1, F],
+      // Test controls, not ArduPilot's: the airspeed, and 1 = stop sending anything
+      ['MOCK_AIRSPEED', 18, F], ['MOCK_SILENT', 0, I8]);
   }
   // Remaining bulk: per-instance sensor/driver params, to get a realistic count (~1000).
   for (let n = 1; n <= 3; n++) {

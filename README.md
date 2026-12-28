@@ -110,6 +110,12 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
     same throttle, or full throttle while losing height.
   - Thresholds and time windows are configurable. It does not replace ArduPilot's failsafes.
 
+- **Voice (plane, mainly):**
+  - Reads out the airspeed, and other values if you like, in the flight modes you choose
+    (default: FBWA), with a more urgent warning when the airspeed gets low.
+  - Says so when telemetry is lost. Can announce mode changes, arming and vehicle warnings.
+  - Voice, speed, volume, units and intervals are configurable; mute is in the status bar.
+
 - **Logs:**
   - Lists the DataFlash logs on the vehicle and downloads them over MAVLink, re-requesting lost
     blocks, with progress and an ETA. They are saved as `.bin` files.
@@ -222,4 +228,4 @@ The generated CRC_EXTRA values and payload lengths were cross-checked against Mi
 ## Known gaps
 
 - MAVLink 2 signing: signed frames are accepted, but signatures are not verified or produced yet.
-- Tested against the mock vehicle and one real autopilot (ArduCopter 4.7.1 over a serial radio link); the alerts against ArduPlane 4.7.3 SITL.
+- Tested against the mock vehicle and one real autopilot (ArduCopter 4.7.1 over a serial radio link); the alerts and voice callouts against ArduPlane 4.7.3 SITL.

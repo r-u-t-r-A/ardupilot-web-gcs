@@ -3,7 +3,7 @@
  * All MAVLink parsing and vehicle logic runs here, off the UI thread. The UI gets one
  * state snapshot per frame at most, no matter how fast telemetry arrives.
  */
-import { AlertEngine, CanForwarder, GcsLink, monitorAlerts, runAction, type LogEntry } from '@gcs/vehicle';
+import { AlertEngine, Callouts, CanForwarder, GcsLink, monitorAlerts, monitorCallouts, runAction, type LogEntry, type Say } from '@gcs/vehicle';
 import { DroneCanGcs } from '@gcs/dronecan';
 import type { FromWorker, LinkMethod, ToWorker } from './protocol.ts';
 
@@ -28,6 +28,10 @@ const resetAlerts = () => {
   postAlerts();
 };
 
+const callouts = new Callouts();
+const say = (s: Say) => post({ t: 'say', say: s, time: Date.now() });
+let stopCallouts: () => void = () => undefined;
+
 let link = createLink();
 let can = createCan(link);
 
@@ -50,11 +54,16 @@ function createLink(): GcsLink {
   const l = new GcsLink({
     send: (bytes) => post({ t: 'tx', bytes }, [bytes.buffer]),
     onChange: scheduleSnapshot,
-    onStatusText: (text) => post({ t: 'text', text }),
+    onStatusText: (text) => {
+      post({ t: 'text', text });
+      callouts.status(Date.now(), text.severity, text.text).forEach(say);
+    },
     onParams: (e) => post({ t: 'params', e }),
     onCal: (s) => post({ t: 'cal', s }),
   });
   monitorAlerts(l, alerts, postAlerts);
+  stopCallouts();
+  stopCallouts = monitorCallouts(l, callouts, say);
   return l;
 }
 
@@ -68,6 +77,7 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
     alerts.ack(id);
     postAlerts();
   },
+  setCalloutSettings: async (s: unknown) => callouts.configure(s),
   refreshParams: async () => void link.params.fetchAll(),
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),
@@ -134,6 +144,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
       can.gcs.stop();
       link.stop();
       resetAlerts();
+      callouts.disconnected(!!m.lost).forEach(say);
       break;
     case 'rx':
       link.receive(m.bytes);

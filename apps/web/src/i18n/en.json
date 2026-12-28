@@ -8,6 +8,7 @@
     "parameters": "Parameters",
     "flightData": "Flight Data",
     "alerts": "Alerts",
+    "voice": "Voice",
     "firmware": "Firmware",
     "dronecan": "DroneCAN",
     "tuning": "Tuning",
@@ -814,6 +815,82 @@
           "maxRoll": "Level flight: roll below"
         }
       }
+    }
+  },
+  "voice": {
+    "heading": "Voice",
+    "settings": "Voice settings",
+    "voice": "Voice",
+    "defaultVoice": "Browser default (English)",
+    "rate": "Speed",
+    "volume": "Volume",
+    "test": "Voice check, airspeed 14",
+    "blocked": "Voice blocked: click to allow",
+    "callouts": "Callouts",
+    "intro": "Reads out telemetry while you fly in the chosen modes, so you can keep your eyes on the aircraft.",
+    "enabled": "Speak callouts",
+    "armedOnly": "Only while armed",
+    "sensor": {
+      "ok": "Airspeed sensor in use and healthy.",
+      "unhealthy": "The airspeed sensor reports a fault: do not rely on the spoken airspeed.",
+      "none": "No airspeed sensor in use: the spoken airspeed is the autopilot's estimate and can be wrong."
+    },
+    "values": "Values to speak",
+    "value": {
+      "airspeed": "Airspeed",
+      "altitude": "Altitude above home",
+      "groundspeed": "Ground speed",
+      "climb": "Climb rate",
+      "throttle": "Throttle",
+      "voltage": "Battery voltage",
+      "remaining": "Battery remaining"
+    },
+    "modes": "Flight modes to speak in ({vehicle})",
+    "interval": "Every (seconds)",
+    "change": "Also when the airspeed changes by (0 = off)",
+    "unit": "Speed unit",
+    "units": {
+      "ms": "m/s",
+      "kmh": "km/h",
+      "kt": "kt"
+    },
+    "low": "Low airspeed warning",
+    "lowIntro": "In the modes above, says “Low speed” and the airspeed, more often than the normal callouts. Starts once the plane has flown faster than the limit.",
+    "lowEnabled": "Warn about low airspeed",
+    "lowSource": "Limit",
+    "source": {
+      "min": "Minimum airspeed parameter",
+      "stall": "Stall airspeed parameter (AIRSPEED_STALL)",
+      "manual": "Set here"
+    },
+    "lowSpeed": "Warn below (m/s)",
+    "lowMargin": "Margin above the parameter (m/s)",
+    "lowInterval": "Repeat every (seconds)",
+    "limit": "Warns below {n} {unit}.",
+    "noLimit": "This vehicle has no value for that parameter, so there is no warning. Choose another limit.",
+    "announce": "Announcements",
+    "announceIntro": "Lost telemetry is always announced in modes with callouts.",
+    "announcement": {
+      "mode": "Flight mode changes",
+      "arm": "Arming and disarming",
+      "link": "Telemetry lost and restored, in every mode",
+      "status": "Warnings from the vehicle"
+    },
+    "defaults": "Reset callouts to defaults",
+    "say": {
+      "airspeed": "Airspeed {n}",
+      "altitude": "altitude {n}",
+      "groundspeed": "ground speed {n}",
+      "climb": "climb {n}",
+      "throttle": "throttle {n}",
+      "voltage": "{n} volts",
+      "remaining": "battery {n} percent",
+      "lowSpeed": "Low speed, {n}",
+      "mode": "Mode {name}",
+      "armed": "Armed",
+      "disarmed": "Disarmed",
+      "linkLost": "Telemetry lost",
+      "linkRestored": "Telemetry restored"
     }
   },
   "plan": {

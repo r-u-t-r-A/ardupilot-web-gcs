@@ -47,7 +47,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     for (const a of s.active) {
       if (said.get(a.id) === a.level || a.acked) continue;
       said.set(a.id, a.level);
-      if (settings.value[a.detector]?.voice) speak(spoken(a));
+      if (settings.value[a.detector]?.voice) speak(spoken(a), 'alert');
     }
   }
   const ack = (id: number) => link.call('ackAlert', id);

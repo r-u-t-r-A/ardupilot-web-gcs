@@ -1,4 +1,4 @@
-import type { AlertSettings, AlertSnapshot, CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, StatusText, WireMissionItem } from '@gcs/vehicle';
+import type { AlertSettings, AlertSnapshot, CalloutSettings, CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, Say, StatusText, WireMissionItem } from '@gcs/vehicle';
 import type { BusNode, CanLog, CanParam, GetSetResponse, ParamValue, UpdateProgress } from '@gcs/dronecan';
 
 export interface CanSnapshot {
@@ -20,6 +20,7 @@ export interface LinkApi {
   /** Plain object (no Vue proxy). Kept across reconnects. */
   setAlertSettings(settings: AlertSettings): void;
   ackAlert(id: number): void;
+  setCalloutSettings(settings: CalloutSettings): void;
   refreshParams(): void;
   /** Resolves with the value the autopilot confirmed; rejects if it was not stored. */
   setParam(name: string, value: number): Param;
@@ -63,7 +64,8 @@ export type LinkMethod = keyof LinkApi;
 
 export type ToWorker =
   | { t: 'start' }
-  | { t: 'stop' }
+  /** lost: the connection dropped, as opposed to the user disconnecting. */
+  | { t: 'stop'; lost?: boolean }
   | { t: 'rx'; bytes: Uint8Array }
   | { t: 'call'; id: number; method: LinkMethod; args: unknown[] };
 
@@ -73,6 +75,8 @@ export type FromWorker =
   | { t: 'text'; text: StatusText }
   | { t: 'params'; e: ParamEvent }
   | { t: 'cal'; s: CalState }
+  /** Something to speak; `time` is when it was true. */
+  | { t: 'say'; say: Say; time: number }
   | { t: 'alerts'; snap: AlertSnapshot }
   | { t: 'can'; snap: CanSnapshot }
   | { t: 'canUpdate'; p: UpdateProgress }

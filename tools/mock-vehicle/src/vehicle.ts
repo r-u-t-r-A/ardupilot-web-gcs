@@ -168,6 +168,7 @@ export class SimVehicle {
   }
 
   send<K extends MessageName>(name: K, data: Partial<MessageMap[K]>): void {
+    if (this.opts.plane && this.param('MOCK_SILENT')) return;
     this.opts.send(this.serializer.encode(name, data));
   }
 
@@ -681,7 +682,7 @@ export class SimVehicle {
     });
     this.send('GPS_RAW_INT', { fix_type: 3, satellites_visible: 14, eph: 80, lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7) });
     const throttle = !this.armed ? 0 : this.opts.plane ? Math.min(100, Math.round(50 / Math.max(0.1, this.param('SIM_ENGINE_MUL') ?? 1))) : 35;
-    const speed = this.opts.plane ? 18 : 0;
+    const speed = this.opts.plane ? this.param('MOCK_AIRSPEED') ?? 18 : 0;
     this.send('VFR_HUD', { airspeed: speed, groundspeed: speed, alt: 584 + altRel, climb: 0, throttle, heading: Math.round((t * 17) % 360) });
     const airspeedSensor = this.opts.plane && this.param('ARSPD_USE') ? 0x10 : 0;
     const sensors = 0x3220fc0f | airspeedSensor; // includes BATTERY (bit 25) and PREARM_CHECK (bit 28)

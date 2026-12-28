@@ -5,6 +5,7 @@ import type { LinkSnapshot, StatusText } from '@gcs/vehicle';
 import type { FromWorker, LinkApi, LinkMethod, ToWorker } from '../worker/protocol.ts';
 import { useParamsStore } from './params.ts';
 import { useCalStore } from './cal.ts';
+import { useCalloutsStore } from './callouts.ts';
 import { useDroneCanStore } from './dronecan.ts';
 import { useLogsStore } from './logs.ts';
 import { useAlertsStore } from './alerts.ts';
@@ -51,6 +52,9 @@ export const useLinkStore = defineStore('link', () => {
           break;
         case 'cal':
           useCalStore().state = m.s;
+          break;
+        case 'say':
+          useCalloutsStore().onSay(m.say, m.time);
           break;
         case 'alerts':
           useAlertsStore().onSnapshot(m.snap);
@@ -101,7 +105,7 @@ export const useLinkStore = defineStore('link', () => {
         },
         close: (err) => {
           if (transport !== t) return;
-          post({ t: 'stop' });
+          post({ t: 'stop', lost: true });
           transport = undefined;
           connection.value = 'disconnected';
           if (err) error.value = err.message;
