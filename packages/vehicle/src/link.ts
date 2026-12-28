@@ -1,5 +1,5 @@
 import {
-  MavlinkParser, MavlinkSerializer, MAV_AUTOPILOT, MAV_CMD, MAV_DATA_STREAM, MAV_MODE_FLAG, MAV_RESULT, MAV_SYS_STATUS_SENSOR, MAV_TYPE,
+  MavlinkParser, MavlinkSerializer, MAV_AUTOPILOT, MAV_CMD, MAV_DATA_STREAM, MAV_FRAME, MAV_MODE_FLAG, MAV_RESULT, MAV_SYS_STATUS_SENSOR, MAV_TYPE,
   MESSAGE_IDS, type AnyMavMessage, type MavMessage, type MessageMap, type MessageName,
 } from '@gcs/mavlink';
 import { firmwareForType, modeName } from './modes.ts';
@@ -28,6 +28,8 @@ export interface GcsLinkOptions {
 export interface CommandOptions {
   timeoutMs?: number;
   retries?: number;
+  /** Send as COMMAND_INT with this frame; params 5 and 6 are then integers (degrees x 1e7 for positions). */
+  frame?: MAV_FRAME;
   /** Called when the autopilot reports MAV_RESULT_IN_PROGRESS (progress 0-100 or 255 = unknown). */
   onProgress?(progress: number): void;
 }
@@ -357,7 +359,7 @@ export class GcsLink {
   }
 
   /**
-   * COMMAND_LONG with retries. Resolves with the MAV_RESULT (DENIED/FAILED are results,
+   * COMMAND_LONG (or COMMAND_INT, see `frame`) with retries. Resolves with the MAV_RESULT (DENIED/FAILED are results,
    * not exceptions); rejects with CommandTimeoutError if no ACK ever arrives.
    * Commands with the same id run one after another, because COMMAND_ACK only carries the id.
    */
@@ -408,10 +410,9 @@ export class GcsLink {
         const confirmation = attempt++;
         // Arm the retry timer before sending: the ACK may arrive synchronously (loopback).
         timer = setTimeout(sendOnce, timeoutMs);
-        this.send('COMMAND_LONG', {
-          ...this.target(), command, confirmation,
-          param1: p[0], param2: p[1], param3: p[2], param4: p[3], param5: p[4], param6: p[5], param7: p[6],
-        });
+        const common = { ...this.target(), command, param1: p[0], param2: p[1], param3: p[2], param4: p[3] };
+        if (opts.frame !== undefined) this.send('COMMAND_INT', { ...common, frame: opts.frame, current: 0, autocontinue: 0, x: p[4], y: p[5], z: p[6] });
+        else this.send('COMMAND_LONG', { ...common, confirmation, param5: p[4], param6: p[5], param7: p[6] });
       };
       this.active.set(command, entry);
       sendOnce();

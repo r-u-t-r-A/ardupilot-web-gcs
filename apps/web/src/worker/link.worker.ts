@@ -3,7 +3,7 @@
  * All MAVLink parsing and vehicle logic runs here, off the UI thread. The UI gets one
  * state snapshot per frame at most, no matter how fast telemetry arrives.
  */
-import { CanForwarder, GcsLink, type LogEntry } from '@gcs/vehicle';
+import { CanForwarder, GcsLink, runAction, type LogEntry } from '@gcs/vehicle';
 import { DroneCanGcs } from '@gcs/dronecan';
 import type { FromWorker, LinkMethod, ToWorker } from './protocol.ts';
 
@@ -52,6 +52,7 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
   arm: (arm: boolean, force?: boolean) => link.arm(arm, force),
   setMode: (mode: number) => link.setMode(mode),
   command: (cmd: number, params: number[]) => link.command(cmd, params),
+  runAction: (id: string, value?: number | string) => runAction(link, id, value),
   refreshParams: async () => void link.params.fetchAll(),
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),

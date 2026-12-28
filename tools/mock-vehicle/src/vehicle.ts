@@ -35,6 +35,8 @@ export interface SimVehicleOptions {
   canBus?: SimCanBus;
   /** Drop every Nth mission protocol message we send (exercises retries). */
   dropMissionEvery?: number;
+  /** Older firmware: only the MISSION_SET_CURRENT message, not MAV_CMD_DO_SET_MISSION_CURRENT. */
+  noSetMissionCurrentCmd?: boolean;
   /** DataFlash logs on the "SD card" (default: two generated flights, built on first use). */
   logs?: Uint8Array[];
   /** Drop every Nth LOG_DATA (exercises gap filling). */
@@ -66,6 +68,11 @@ export class SimVehicle {
   customMode = COPTER_MODE.COPTER_MODE_STABILIZE as number;
   streaming = false;
   received: string[] = [];
+  /** Every command received; `frame` is set if it came as a COMMAND_INT. */
+  readonly commands: { command: number; params: number[]; frame?: number }[] = [];
+  missionCurrent = 0;
+  /** Safety switch state (SET_MODE with the safety flag); undefined = never set. */
+  safetyOn?: boolean;
   readonly params: MockParam[] = copterParams();
   private paramIndex = new Map(this.params.map((p, i) => [p.name, i]));
   private ftpFile?: Uint8Array;
@@ -174,6 +181,15 @@ export class SimVehicle {
         this.banner();
       }
       if (m.name === 'COMMAND_LONG') this.onCommand(m.data);
+      if (m.name === 'COMMAND_INT') {
+        const { x, y, z, frame, ...d } = m.data;
+        this.onCommand({ ...d, confirmation: 0, param5: x, param6: y, param7: z }, frame);
+      }
+      if (m.name === 'SET_MODE' && m.data.base_mode === MAV_MODE_FLAG.MAV_MODE_FLAG_SAFETY_ARMED) this.safetyOn = m.data.custom_mode === 1;
+      if (m.name === 'MISSION_SET_CURRENT') {
+        this.missionCurrent = m.data.seq;
+        this.send('MISSION_CURRENT', { seq: m.data.seq });
+      }
       if (m.name === 'PARAM_REQUEST_LIST') this.streamParams();
       if (m.name === 'PARAM_REQUEST_READ') {
         const i = m.data.param_index >= 0 ? m.data.param_index : this.paramIndex.get(m.data.param_id);
@@ -207,11 +223,12 @@ export class SimVehicle {
     this.send('COMMAND_ACK', { command, result, target_system: 255, target_component: 190 });
   }
 
-  private onCommand(c: MessageMap['COMMAND_LONG']): void {
+  private onCommand(c: MessageMap['COMMAND_LONG'], frame?: number): void {
     if (this.dropCommands > 0) {
       this.dropCommands--;
       return;
     }
+    this.commands.push({ command: c.command, params: [c.param1, c.param2, c.param3, c.param4, c.param5, c.param6, c.param7], frame });
     switch (c.command) {
       case MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM:
         if (c.param1 === 1 && !this.armed && c.param2 !== 21196 && this.prearmFailures().length) {
@@ -301,6 +318,22 @@ export class SimVehicle {
         this.stop();
         setTimeout(() => this.opts.onReboot?.(c.param1 === 3), 50);
         return;
+      case MAV_CMD.MAV_CMD_DO_SET_MISSION_CURRENT:
+        if (this.opts.noSetMissionCurrentCmd) return this.ack(c.command, MAV_RESULT.MAV_RESULT_UNSUPPORTED);
+        this.missionCurrent = c.param1;
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+      case MAV_CMD.MAV_CMD_DO_REPOSITION:
+        // A position doesn't fit COMMAND_LONG's floats: ArduPilot takes this one as COMMAND_INT only
+        if (frame === undefined) return this.ack(c.command, MAV_RESULT.MAV_RESULT_COMMAND_INT_ONLY);
+        if (c.param2 & 1) this.customMode = COPTER_MODE.COPTER_MODE_GUIDED;
+        this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
+        this.heartbeat();
+        return;
+      case MAV_CMD.MAV_CMD_DO_CHANGE_SPEED:
+      case MAV_CMD.MAV_CMD_DO_DIGICAM_CONTROL:
+      case MAV_CMD.MAV_CMD_MISSION_START:
+      case MAV_CMD.MAV_CMD_BATTERY_RESET:
+        return this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
       case MAV_CMD.MAV_CMD_DO_SEND_BANNER:
         this.ack(c.command, MAV_RESULT.MAV_RESULT_ACCEPTED);
         this.lastBanner = 0;

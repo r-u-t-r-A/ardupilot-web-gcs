@@ -8,6 +8,7 @@ import FlightMap from '../components/flight/FlightMap.vue';
 import FlightControls from '../components/flight/FlightControls.vue';
 import QuickValues from '../components/flight/QuickValues.vue';
 import RcServoBars from '../components/flight/RcServoBars.vue';
+import ActionsPanel from '../components/flight/ActionsPanel.vue';
 import MessagesPanel from '../components/MessagesPanel.vue';
 
 const link = useLinkStore();
@@ -24,6 +25,7 @@ const tabs = ['messages', 'rc', 'servo'] as const;
       <HudCanvas :vehicle="vehicle" />
       <FlightControls />
       <QuickValues :vehicle="vehicle" :home-distance="flight.homeDistance" />
+      <ActionsPanel />
     </div>
     <div class="right">
       <FlightMap class="flight-map" :vehicle="vehicle" :track="flight.track" @clear-track="flight.clearTrack()" />
