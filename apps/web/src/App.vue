@@ -19,6 +19,7 @@ const nav = [
   { key: 'flightData', to: '/flight' },
   { key: 'alerts', to: '/alerts' },
   { key: 'voice', to: '/voice' },
+  { key: 'joystick', to: '/joystick' },
   { key: 'plan', to: '/plan' },
   { key: 'logs', to: '/logs' },
   { key: 'firmware', to: '/firmware' },

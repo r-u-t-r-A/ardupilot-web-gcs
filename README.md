@@ -116,6 +116,9 @@ C# sources remain the reference for protocol behaviour. Licence: GPLv3.
   - Says so when telemetry is lost. Can announce mode changes, arming and vehicle warnings.
   - Voice, speed, volume, units and intervals are configurable; mute is in the status bar.
 
+- **Joystick:** control the vehicle with a gamepad, or an RC transmitter in USB joystick mode, over
+  the telemetry link. See [Joystick control](#joystick-control).
+
 - **Logs:**
   - Lists the DataFlash logs on the vehicle and downloads them over MAVLink, re-requesting lost
     blocks, with progress and an ETA. They are saved as `.bin` files.
@@ -176,6 +179,29 @@ simulated outputs respond and the diagram shows which motor spins.
 The mock starts as a quad X with default parameters. It keeps the parameters you write until you
 restart `npm run mock`. Restart it to start from defaults again.
 
+### Joystick control
+
+1. Plug in the device and press a button: browsers hide it until then. An RC transmitter must be in
+   USB joystick mode.
+2. On **Joystick**, pick a starting preset, or click *Detect* on a channel and move a stick or flip a
+   switch. Channels that are not used stay with the RC receiver. Buttons and 2- or 3-position switches
+   can also change the flight mode, arm and disarm.
+3. Fix the settings the screen warns about:
+   - `RC_OVERRIDE_TIME`: how long the vehicle keeps the last stick positions when they stop arriving.
+     The default is 3 seconds; 0 disables joystick control and -1 never times out.
+   - `FS_THR_ENABLE` (Copter, Rover) or `THR_FAILSAFE` (Plane): the RC failsafe. Without an RC
+     receiver, it is what acts when joystick control stops.
+4. **Remove the propellers**, press *Take control*, and check every stick direction and switch. Then
+   unplug the device and hide the window, and check that the vehicle reacts as you expect.
+
+**Keep the window visible**, ideally as a window of its own. Browsers stop reading the joystick when
+the page is hidden or minimised, so the app releases control. It never takes control back by itself.
+If a failsafe changed the flight mode meanwhile, select the mode again after taking control.
+With an RC receiver on board, map all four sticks: while the joystick controls any channel, ArduPilot
+does not notice that its receiver lost signal. A wireless gamepad that switches off may look as if its
+sticks were held still, so prefer a cable.
+Expect the delay of the telemetry link; for slow radios, set 10 updates per second.
+
 ### Linux
 
 WebSerial needs permission to open the port. Add yourself to `dialout` (`uucp` on Arch), then
@@ -227,5 +253,6 @@ The generated CRC_EXTRA values and payload lengths were cross-checked against Mi
 
 ## Known gaps
 
+- Joystick control has not been tried with a real device or aircraft, and works only while the page is visible.
 - MAVLink 2 signing: signed frames are accepted, but signatures are not verified or produced yet.
 - Tested against the mock vehicle and one real autopilot (ArduCopter 4.7.1 over a serial radio link); the alerts and voice callouts against ArduPlane 4.7.3 SITL.

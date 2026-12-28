@@ -1,4 +1,4 @@
-import type { AlertSettings, AlertSnapshot, CalloutSettings, CalState, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, Say, StatusText, WireMissionItem } from '@gcs/vehicle';
+import type { AlertSettings, AlertSnapshot, CalloutSettings, CalState, JoystickCommand, LinkSnapshot, LogEntry, LogProgress, MissionProgress, Param, ParamEvent, Say, StatusText, WireMissionItem } from '@gcs/vehicle';
 import type { BusNode, CanLog, CanParam, GetSetResponse, ParamValue, UpdateProgress } from '@gcs/dronecan';
 
 export interface CanSnapshot {
@@ -21,6 +21,11 @@ export interface LinkApi {
   setAlertSettings(settings: AlertSettings): void;
   ackAlert(id: number): void;
   setCalloutSettings(settings: CalloutSettings): void;
+  /** Take control with these channel values (µs, 0 = not used); keep them coming with 'joy' messages. */
+  joystickStart(us: number[], rateHz: number): void;
+  /** Resolves when the release has been sent several times. */
+  joystickStop(): void;
+  joystickCommand(c: JoystickCommand): number;
   refreshParams(): void;
   /** Resolves with the value the autopilot confirmed; rejects if it was not stored. */
   setParam(name: string, value: number): Param;
@@ -67,10 +72,15 @@ export type ToWorker =
   /** lost: the connection dropped, as opposed to the user disconnecting. */
   | { t: 'stop'; lost?: boolean }
   | { t: 'rx'; bytes: Uint8Array }
+  /** Joystick channel values. If they stop coming, the worker releases control. */
+  | { t: 'joy'; us: number[] }
   | { t: 'call'; id: number; method: LinkMethod; args: unknown[] };
 
 export type FromWorker =
-  | { t: 'tx'; bytes: Uint8Array }
+  /** droppable: skip it if earlier writes are still pending. */
+  | { t: 'tx'; bytes: Uint8Array; droppable?: boolean }
+  /** The joystick data stopped and control was released. */
+  | { t: 'joyLost' }
   | { t: 'snap'; snap: LinkSnapshot }
   | { t: 'text'; text: StatusText }
   | { t: 'params'; e: ParamEvent }
