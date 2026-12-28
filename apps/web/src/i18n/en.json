@@ -159,10 +159,10 @@
     "noServo": "No servo outputs received.",
     "tab": {
       "messages": "Messages",
-      "actions": "Actions",
       "rc": "RC input",
       "servo": "Servo output"
     },
+    "actions": "Actions",
     "actionChoose": "Choose actions…",
     "actionChooseTitle": "Actions to show",
     "actionNone": "No actions are shown. Use “Choose actions…” to pick some.",

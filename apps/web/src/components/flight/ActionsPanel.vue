@@ -68,11 +68,12 @@ function toggle(id: string, on: boolean) {
 </script>
 
 <template>
-  <div class="actions-panel">
+  <section class="card actions-panel">
     <div class="head">
-      <p v-if="result" class="result" :class="result.ok ? 'ok' : 'bad'" role="status">{{ result.text }}</p>
+      <h2>{{ $t('flight.actions') }}</h2>
       <button class="choose" @click="chooser?.showModal()">{{ $t('flight.actionChoose') }}</button>
     </div>
+    <p v-if="result" class="result" :class="result.ok ? 'ok' : 'bad'" role="status">{{ result.text }}</p>
     <p v-if="!shown.length" class="muted">{{ $t('flight.actionNone') }}</p>
     <div class="grid">
       <form v-for="a in shown" :key="a.id" class="action" :data-action="a.id" @submit.prevent="start(a)">
@@ -120,7 +121,7 @@ function toggle(id: string, on: boolean) {
         <button class="primary" @click="chooser?.close()">{{ $t('flight.actionDone') }}</button>
       </footer>
     </dialog>
-  </div>
+  </section>
 </template>
 
 <style scoped>
@@ -128,7 +129,10 @@ function toggle(id: string, on: boolean) {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.head h2 {
+  margin: 0;
 }
 .choose {
   margin-left: auto;
@@ -136,7 +140,7 @@ function toggle(id: string, on: boolean) {
   padding: 0.2rem 0.5rem;
 }
 .result {
-  margin: 0;
+  margin: 0 0 0.6rem;
   font-size: 0.85rem;
 }
 .ok {
@@ -147,7 +151,7 @@ function toggle(id: string, on: boolean) {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: 0.5rem;
 }
 .action {
@@ -157,10 +161,11 @@ function toggle(id: string, on: boolean) {
 }
 .action button {
   flex: 1;
+  padding-inline: 0.4rem;
 }
 .action input {
-  width: 5rem;
-  padding-inline: 0.4rem;
+  width: 3.75rem;
+  padding-inline: 0.4rem 0.2rem;
 }
 .action input[type='text'] {
   flex: 1;

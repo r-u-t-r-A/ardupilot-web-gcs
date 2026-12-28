@@ -3,7 +3,7 @@ import { connect } from './helpers.ts';
 
 async function openActions(page: Page) {
   await page.getByRole('link', { name: 'Flight Data' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.actions-panel')).toBeVisible();
 }
 const action = (page: Page, id: string) => page.locator(`[data-action="${id}"]`);
 const mode = (page: Page) => page.getByRole('combobox', { name: 'Flight mode' });
@@ -22,6 +22,7 @@ test('the user chooses which actions are shown, and the choice is kept', async (
   await expect(action(page, 'rtl')).toBeVisible();
   await expect(action(page, 'abortLanding')).toHaveCount(0); // plane only
   await expect(action(page, 'terminate')).toHaveCount(0); // not shown by default
+  await page.locator('.actions-panel').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `e2e/screenshots/actions-${info.project.name}.png` });
 
   await page.getByRole('button', { name: 'Choose actions…' }).click();

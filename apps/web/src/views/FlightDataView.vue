@@ -15,8 +15,8 @@ const link = useLinkStore();
 const flight = useFlightStore();
 const ps = useParamsStore();
 const vehicle = computed(() => link.vehicle);
-const tab = ref<'messages' | 'actions' | 'rc' | 'servo'>('messages');
-const tabs = ['messages', 'actions', 'rc', 'servo'] as const;
+const tab = ref<'messages' | 'rc' | 'servo'>('messages');
+const tabs = ['messages', 'rc', 'servo'] as const;
 </script>
 
 <template>
@@ -25,6 +25,7 @@ const tabs = ['messages', 'actions', 'rc', 'servo'] as const;
       <HudCanvas :vehicle="vehicle" />
       <FlightControls />
       <QuickValues :vehicle="vehicle" :home-distance="flight.homeDistance" />
+      <ActionsPanel />
     </div>
     <div class="right">
       <FlightMap class="flight-map" :vehicle="vehicle" :track="flight.track" @clear-track="flight.clearTrack()" />
@@ -42,7 +43,6 @@ const tabs = ['messages', 'actions', 'rc', 'servo'] as const;
           </button>
         </div>
         <MessagesPanel v-if="tab === 'messages'" class="panel" bare />
-        <ActionsPanel v-else-if="tab === 'actions'" class="panel" />
         <RcServoBars v-else class="panel" :kind="tab" :vehicle="vehicle" :params="ps.params" :meta="ps.meta" />
       </section>
     </div>

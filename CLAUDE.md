@@ -164,7 +164,7 @@ Key design rules. Most were learned from bugs; keep them:
 - **Flight Data:** canvas HUD (device-pixel sharp), MapLibre map (Esri satellite / OSM, tiles
   cached by the service worker), arm/disarm and mode, pre-arm status with "check now", quick
   values (EKF/vibration thresholds), RC/servo bars labelled from parameters.
-  - Actions tab (`components/flight/ActionsPanel.vue`): MP's Actions tab, but the user picks which
+  - Actions card under the quick values (`components/flight/ActionsPanel.vue`): MP's Actions tab, but the user picks which
     actions are shown (saved in the settings store). The catalogue is data in
     `packages/vehicle/src/actions.ts`; add an action there plus its `flight.action.*` text.
     Every `danger` action must have `confirm` and stay out of the defaults.
