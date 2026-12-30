@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { useLinkStore } from '../stores/link.ts';
 import { useAlertsStore } from '../stores/alerts.ts';
 import { useJoystickStore } from '../stores/joystick.ts';
-import { speechBlocked, speechSupported, testVoice, voice } from '../speech.ts';
+import { speechBlocked, speechSupported, spoken, testVoice, voice } from '../speech.ts';
 import { versionString } from '../format.ts';
 
 const link = useLinkStore();
-const { t } = useI18n();
 const alerts = useAlertsStore();
 const joy = useJoystickStore();
 function toggleVoice() {
-  if (speechBlocked.value && !voice.muted) testVoice(t('voice.test')); // this click allows speech
+  if (speechBlocked.value && !voice.muted) testVoice(spoken('voice.test')); // this click allows speech
   else voice.muted = !voice.muted;
 }
 const status = computed(() => {

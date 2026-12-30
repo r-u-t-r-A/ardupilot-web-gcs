@@ -7,7 +7,7 @@ import { newAxis, newSwitch, sanitizeJoystickMapping } from '@gcs/vehicle';
 const h = vi.hoisted(() => ({ link: {} as Record<string, unknown>, params: {} as Record<string, unknown> }));
 vi.mock('../src/stores/link.ts', () => ({ useLinkStore: () => h.link }));
 vi.mock('../src/stores/params.ts', () => ({ useParamsStore: () => h.params }));
-vi.mock('../src/speech.ts', () => ({ speak: () => undefined }));
+vi.mock('../src/speech.ts', () => ({ speak: () => undefined, spoken: (k: string) => k }));
 
 const ID = 'Radio';
 type Pad = { index: number; id: string; connected: boolean; mapping: string; axes: number[]; buttons: { pressed: boolean; value: number }[] };

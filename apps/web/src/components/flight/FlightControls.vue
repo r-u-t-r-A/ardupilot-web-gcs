@@ -5,6 +5,7 @@ import { MAV_RESULT } from '@gcs/mavlink';
 import { modeList } from '@gcs/vehicle';
 import { useLinkStore } from '../../stores/link.ts';
 import { useFlightStore } from '../../stores/flight.ts';
+import { errorText } from '../../i18n/errors.ts';
 
 const { t } = useI18n();
 const link = useLinkStore();
@@ -28,7 +29,7 @@ async function run(what: string, fn: () => Promise<number>): Promise<boolean> {
     result.value = ok ? { ok, text: t('flight.done', { what }) } : { ok, text: t('flight.refused', { what, result: resultName(r) }) };
     return ok;
   } catch (e) {
-    result.value = { ok: false, text: `${what}: ${e instanceof Error ? e.message : String(e)}` };
+    result.value = { ok: false, text: `${what}: ${errorText(e)}` };
     return false;
   } finally {
     busy.value = false;

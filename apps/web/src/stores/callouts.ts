@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 import { sanitizeCalloutSettings, type Say } from '@gcs/vehicle';
-import { i18n } from '../i18n/index.ts';
-import { speak } from '../speech.ts';
+import { speak, spoken, spokenNumber } from '../speech.ts';
 import { useLinkStore } from './link.ts';
 
 const KEY = 'gcs.callouts.v1';
@@ -12,7 +11,6 @@ const MAX_AGE_MS = 2000;
 /** Settings of the spoken callouts, and their wording. When to speak is decided in the link worker. */
 export const useCalloutsStore = defineStore('callouts', () => {
   const link = useLinkStore();
-  const { t } = i18n.global;
 
   let saved: unknown;
   try {
@@ -34,26 +32,26 @@ export const useCalloutsStore = defineStore('callouts', () => {
   function phrase(s: Say): string {
     switch (s.kind) {
       case 'values': {
-        const num = (k: string, v: number) => (k === 'climb' || k === 'voltage' ? v.toFixed(1) : String(Math.round(v)));
+        const num = (k: string, v: number) => (k === 'climb' || k === 'voltage' ? spokenNumber(v, 1) : spokenNumber(Math.round(v)));
         // Airspeed alone is just the number: short, and right in any voice's language
         if (s.values.length === 1 && s.values[0][0] === 'airspeed') return num(...s.values[0]);
-        return s.values.map(([k, v]) => t(`voice.say.${k}`, { n: num(k, v) })).join(', ');
+        return s.values.map(([k, v]) => spoken(`voice.say.${k}`, { n: num(k, v) })).join(', ');
       }
       case 'lowSpeed':
-        return t('voice.say.lowSpeed', { n: Math.round(s.speed) });
+        return spoken('voice.say.lowSpeed', { n: Math.round(s.speed) });
       case 'mode':
-        return t('voice.say.mode', { name: s.name.toLowerCase().replaceAll('_', ' ') });
+        return spoken('voice.say.mode', { name: s.name.toLowerCase().replaceAll('_', ' ') });
       case 'status':
         return s.text;
       default:
-        return t(`voice.say.${s.kind}`);
+        return spoken(`voice.say.${s.kind}`);
     }
   }
 
   function onSay(s: Say, time: number) {
     const value = s.kind === 'values' || s.kind === 'lowSpeed';
     if (value && Date.now() - time > MAX_AGE_MS) return;
-    speak(phrase(s), s.kind === 'values' ? 'value' : s.kind === 'lowSpeed' ? 'lowSpeed' : s.kind === 'linkLost' ? 'alert' : 'announcement');
+    speak(phrase(s), s.kind === 'values' ? 'value' : s.kind === 'lowSpeed' ? 'lowSpeed' : s.kind === 'linkLost' ? 'alert' : 'announcement', s.kind === 'status' ? 'en' : undefined);
   }
 
   return { settings, reset, onSay };

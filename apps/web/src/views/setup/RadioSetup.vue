@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { MAV_DATA_STREAM } from '@gcs/mavlink';
 import { useLinkStore } from '../../stores/link.ts';
 import { useParamsStore } from '../../stores/params.ts';
 import ParamList from '../../components/setup/ParamList.vue';
 
+const { t } = useI18n();
 /**
  * Radio calibration, done on the GCS as Mission Planner does (ConfigRadioInput.cs): record
  * each channel's extremes while the user moves every stick and switch, then take trims
@@ -72,9 +74,9 @@ onBeforeUnmount(() => recording.value && cancel());
 const pct = (us: number) => Math.min(100, Math.max(0, ((us - 800) / 1400) * 100));
 const roles = computed(() => {
   const r = new Map<number, string>();
-  for (const [p, label] of [['RCMAP_ROLL', 'Roll'], ['RCMAP_PITCH', 'Pitch'], ['RCMAP_THROTTLE', 'Throttle'], ['RCMAP_YAW', 'Yaw']] as const) {
+  for (const [p, label] of [['RCMAP_ROLL', 'roll'], ['RCMAP_PITCH', 'pitch'], ['RCMAP_THROTTLE', 'throttle'], ['RCMAP_YAW', 'yaw']] as const) {
     const ch = ps.params.get(p)?.value;
-    if (ch) r.set(ch, label);
+    if (ch) r.set(ch, t(`flight.role.${label}`));
   }
   return r;
 });
@@ -108,7 +110,7 @@ const roles = computed(() => {
       <div v-if="summary" class="summary">
         <p :class="summary.length ? 'ok' : 'warn-text'">{{ summary.length ? $t('setup.radio.staged', { n: summary.length }) : $t('setup.radio.nothing') }}</p>
         <table v-if="summary.length">
-          <thead><tr><th>Ch</th><th>Min</th><th>Trim</th><th>Max</th></tr></thead>
+          <thead><tr><th>{{ $t('setup.radio.ch') }}</th><th>{{ $t('setup.radio.min') }}</th><th>{{ $t('setup.radio.trim') }}</th><th>{{ $t('setup.radio.max') }}</th></tr></thead>
           <tbody><tr v-for="s in summary" :key="s.ch"><td>RC{{ s.ch }}</td><td>{{ s.min }}</td><td>{{ s.trim }}</td><td>{{ s.max }}</td></tr></tbody>
         </table>
       </div>

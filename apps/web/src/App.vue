@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { isWebSerialSupported } from '@gcs/transport';
 import ConnectionBar from './components/ConnectionBar.vue';
 import { useCalloutsStore } from './stores/callouts.ts';
 import { useAlertsStore } from './stores/alerts.ts';
 import StatusBar from './components/StatusBar.vue';
+import { i18n, LANGUAGES, setLanguage } from './i18n/index.ts';
 
 // These run with every view: they send their settings to the worker and speak
 useAlertsStore();
 useCalloutsStore();
 
+const language = computed({ get: () => i18n.global.locale.value, set: setLanguage });
 const serialOk = isWebSerialSupported();
 const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
 const nav = [
@@ -34,6 +37,9 @@ const nav = [
       <span>{{ $t('app.title') }}</span>
     </div>
     <ConnectionBar />
+    <select v-model="language" class="language" :aria-label="$t('app.language')" :title="$t('app.language')">
+      <option v-for="(name, l) in LANGUAGES" :key="l" :value="l" :lang="l">{{ name }}</option>
+    </select>
   </header>
   <div v-if="!serialOk" class="banner">{{ $t('browser.noSerial') }}</div>
   <div class="body">
@@ -71,6 +77,9 @@ const nav = [
   align-items: center;
   gap: 0.6rem;
   font-weight: 600;
+}
+.top .connection-bar {
+  margin-left: auto;
 }
 .brand img {
   width: 1.75rem;

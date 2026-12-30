@@ -72,7 +72,7 @@ watch(builds, (b) => {
 });
 const build = computed(() => builds.value.find((b) => b.release === release.value));
 const releaseLabel = (r: string, version: string) =>
-  r === 'stable' ? `Stable (${version})` : r === 'beta' ? `Beta (${version})` : r === 'latest' ? `Latest development (${version})` : `${version}`;
+  ['stable', 'beta', 'latest'].includes(r) ? t(`fw.releaseName.${r}`, { version }) : version;
 
 // ---- firmware file(s) ----
 const fw = shallowRef<Apj>();

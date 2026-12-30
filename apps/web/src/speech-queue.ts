@@ -14,20 +14,20 @@ const STUCK_MS = 15_000;
 
 export class SpeechQueue {
   private current?: { kind: SpeechKind; at: number; token: number };
-  private waiting: { text: string; kind: SpeechKind; at: number }[] = [];
+  private waiting: { text: string; lang?: string; kind: SpeechKind; at: number }[] = [];
   private token = 0;
 
-  constructor(private readonly out: { speak(text: string, done: () => void): void; cancel(): void }, private readonly now: () => number = Date.now) {}
+  constructor(private readonly out: { speak(text: string, done: () => void, lang?: string): void; cancel(): void }, private readonly now: () => number = Date.now) {}
 
-  say(text: string, kind: SpeechKind): void {
+  say(text: string, kind: SpeechKind, lang?: string): void {
     if (this.current && this.now() - this.current.at > STUCK_MS) this.interrupt();
-    if (!this.current) return this.start(text, kind);
+    if (!this.current) return this.start(text, kind, lang);
     if (PRIORITY[kind] > PRIORITY[this.current.kind]) {
       this.interrupt();
-      return this.start(text, kind);
+      return this.start(text, kind, lang);
     }
     if (QUEUED.has(kind)) {
-      this.waiting.push({ text, kind, at: this.now() });
+      this.waiting.push({ text, lang, kind, at: this.now() });
       this.waiting.sort((a, b) => PRIORITY[b.kind] - PRIORITY[a.kind]); // stable: oldest first within a kind
     }
   }
@@ -42,7 +42,7 @@ export class SpeechQueue {
     this.out.cancel();
   }
 
-  private start(text: string, kind: SpeechKind) {
+  private start(text: string, kind: SpeechKind, lang?: string) {
     const token = ++this.token;
     this.current = { kind, at: this.now(), token };
     this.out.speak(text, () => {
@@ -50,7 +50,7 @@ export class SpeechQueue {
       this.current = undefined;
       this.waiting = this.waiting.filter((w) => this.now() - w.at <= EXPIRY_MS);
       const next = this.waiting.shift();
-      if (next) this.start(next.text, next.kind);
-    });
+      if (next) this.start(next.text, next.kind, next.lang);
+    }, lang);
   }
 }

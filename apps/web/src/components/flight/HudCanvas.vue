@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" class="hud" role="img" :aria-label="vehicle ? `Attitude: roll ${vehicle.attitude.roll.toFixed(0)}°, pitch ${vehicle.attitude.pitch.toFixed(0)}°` : 'No vehicle'" />
+  <canvas ref="canvas" class="hud" role="img" :aria-label="vehicle ? $t('flight.hudLabel', { roll: vehicle.attitude.roll.toFixed(0), pitch: vehicle.attitude.pitch.toFixed(0) }) : $t('link.noVehicle')" />
 </template>
 
 <style scoped>

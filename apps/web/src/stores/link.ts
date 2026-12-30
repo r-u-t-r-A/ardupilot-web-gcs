@@ -11,6 +11,7 @@ import { useJoystickStore } from './joystick.ts';
 import { useLogsStore } from './logs.ts';
 import { useAlertsStore } from './alerts.ts';
 import { useMissionStore } from './mission.ts';
+import { errorText } from '../i18n/errors.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 
@@ -124,7 +125,7 @@ export const useLinkStore = defineStore('link', () => {
     } catch (e) {
       transport = undefined;
       connection.value = 'disconnected';
-      error.value = e instanceof Error ? e.message : String(e);
+      error.value = errorText(e);
       throw e;
     }
     connection.value = 'connected';

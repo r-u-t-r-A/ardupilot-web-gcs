@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { computed, ref, watch } from 'vue';
 import { storedValue } from '@gcs/vehicle';
 import { useParamsStore } from '../../stores/params.ts';
 import ParamCell from '../setup/ParamCell.vue';
 import { useTuningPrefix } from './prefix.ts';
 
+const { t, te } = useI18n();
 /** Mission Planner's Extended Tuning (ConfigArducopter): every PID, grouped, current and older names. */
 const ps = useParamsStore();
 const { atc, psc, pick } = useTuningPrefix();
@@ -95,6 +97,12 @@ const groups = computed<Group[]>(() => {
   ].map((g) => ({ ...g, fields: g.fields.filter((f) => f.name) })).filter((g) => g.fields.length);
 });
 
+/** Words are translated; P, I, D and parameter-like labels stay as they are. */
+const fieldText = (label: string) => {
+  const key = `tune.field.${label.toLowerCase().replaceAll(' ', '_')}`;
+  return te(key, 'en') ? t(key) : label;
+};
+
 // ---- lock pitch to roll (Mission Planner CHK_lockrollpitch) ----
 const v = (n?: string) => (n ? ps.params.get(n)?.value : undefined);
 const rollEqualsPitch = computed(() => ['P', 'I', 'D', 'IMAX'].every((k) => v(rate('RLL').find((f) => f.label === k)?.name) === v(rate('PIT').find((f) => f.label === k)?.name)));
@@ -126,7 +134,7 @@ watch(
       <div v-for="g in groups" :key="g.key" class="group">
         <h3>{{ $t(`tune.group.${g.key}`) }}</h3>
         <div v-for="f in g.fields" :key="f.name" class="field" :title="ps.meta[f.name!]?.description">
-          <span class="label">{{ f.label }}</span>
+          <span class="label">{{ fieldText(f.label) }}</span>
           <ParamCell :name="f.name!" />
           <code class="pname">{{ f.name }}</code>
         </div>

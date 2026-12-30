@@ -4,6 +4,7 @@ import { metaSources, type ParamMetaMap } from '@gcs/param-meta';
 import type { Param, ParamEvent, ParamLoadMethod } from '@gcs/vehicle';
 import type { MetaRequest, MetaResponse } from '../worker/meta.worker.ts';
 import { useLinkStore } from './link.ts';
+import { errorText } from '../i18n/errors.ts';
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'failed';
 
@@ -89,7 +90,7 @@ export const useParamsStore = defineStore('params', () => {
         pending.delete(name);
         if (meta.value[name]?.rebootRequired) rebootNeeded.value = true;
       } catch (e) {
-        writeErrors.set(name, e instanceof Error ? e.message : String(e));
+        writeErrors.set(name, errorText(e));
       }
       writing.value = { done: writing.value.done + 1, total: items.length };
     }

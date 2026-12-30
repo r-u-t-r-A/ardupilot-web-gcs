@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { Map as MlMap, Marker, GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { VehicleState } from '@gcs/vehicle';
 import { BASEMAPS, basemapStyle, savedBasemap, type Basemap } from '../map/basemaps.ts';
 
+const { t } = useI18n();
 const props = defineProps<{ vehicle: VehicleState | null; track: [number, number][] }>();
 const emit = defineEmits<{ clearTrack: [] }>();
 
@@ -20,7 +22,7 @@ let centred = false;
 function vehicleElement(): HTMLElement {
   const el = document.createElement('div');
   el.className = 'vehicle-marker';
-  el.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-label="Vehicle">
+  el.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-label="${t('flight.vehicle')}">
     <path d="M20 3 L33 35 L20 28 L7 35 Z" fill="#ff3b30" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
   return el;
 }
@@ -28,7 +30,7 @@ function homeElement(): HTMLElement {
   const el = document.createElement('div');
   el.className = 'home-marker';
   el.textContent = 'H';
-  el.title = 'Home';
+  el.title = t('flight.home');
   return el;
 }
 

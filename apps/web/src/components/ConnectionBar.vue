@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { isWebSerialSupported, WebSerialTransport, WebSocketTransport, type Transport } from '@gcs/transport';
 import { useLinkStore } from '../stores/link.ts';
 import { useSettingsStore } from '../stores/settings.ts';
 import { useGrantedPorts } from '../composables/serialPorts.ts';
 import { hex4 } from '../format.ts';
 
+const { t } = useI18n();
 const link = useLinkStore();
 const settings = useSettingsStore();
 const serialOk = isWebSerialSupported();
@@ -22,7 +24,7 @@ const { ports, refresh } = useGrantedPorts((port) => {
 
 const portLabel = (p: SerialPort) => {
   const i = p.getInfo();
-  return i.usbVendorId === undefined ? 'Serial port' : `USB ${hex4(i.usbVendorId)}:${hex4(i.usbProductId ?? 0)}`;
+  return i.usbVendorId === undefined ? t('connect.serialPort') : `USB ${hex4(i.usbVendorId)}:${hex4(i.usbProductId ?? 0)}`;
 };
 
 const BAUDS = [57600, 115200, 230400, 460800, 921600, 1500000];
