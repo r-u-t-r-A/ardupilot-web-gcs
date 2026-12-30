@@ -107,7 +107,15 @@ Key design rules. Most were learned from bugs; keep them:
 - **ArduPilot hides parameter groups until enabled and rebooted** (e.g. `BATT_MONITOR=0`
   hides `BATT_*`, `ARSPD_ENABLE=0` hides `ARSPD_TYPE`). Screens must show the gate
   parameter and explain enable → write → reboot → refresh.
-- **UI strings go in `apps/web/src/i18n/en.json`** (English only for now). Size everything in
+- **UI strings go in `apps/web/src/i18n/en.json` and `pl.json`** (`test/i18n.test.ts` checks that they match:
+  keys, placeholders, parameter names, plural forms). Polish has three plural forms, or four with a
+  separate one for zero. Texts must not be hardcoded in components.
+  - Polish terms chosen by the user: roll/pitch/yaw stay in English, throttle = przepustnica (not gaz),
+    airspeed = prędkość powietrzna, RC transmitter = aparatura RC.
+  - Errors thrown in packages are English; `i18n/errors.ts` translates the ones seen while operating a vehicle.
+  - Speak texts with `spoken()` from `speech.ts`: it falls back to English when the device has no voice for
+    the app's language. ArduPilot's own messages are always spoken as English.
+- Size everything in
   `rem` so OS/browser scaling works; e2e tests run at 1× and 2× device scale.
 - **Safety:** arming asks for confirmation (force arm is a separate opt-in). Motor test and
   ESC calibration require a "propellers removed" checkbox. Disarm is immediate. Flashing
@@ -269,7 +277,8 @@ Key design rules. Most were learned from bugs; keep them:
 - **Protocol features:** MAVLink 2 signing (signed frames are accepted, but signatures are not
   verified or produced), external-flash (`extf`) images, DroneCAN over CAN FD and SLCAN,
   DroneCAN dynamic node allocation, multiple vehicles on one link.
-- **Translations** (keys exist; only `en.json`).
+- **Translations:** other languages than English and Polish. Still English in every language: parameter docs and
+  ArduPilot's messages (they come from ArduPilot), mission command names, firmware flashing logs and rarer errors.
 
 ## Known limitations
 

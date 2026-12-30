@@ -6,6 +6,7 @@ import { formatParamValue } from '@gcs/vehicle';
 import { useLinkStore } from '../../stores/link.ts';
 import { useParamsStore } from '../../stores/params.ts';
 import ParamList from '../../components/setup/ParamList.vue';
+import { errorText } from '../../i18n/errors.ts';
 
 const { t } = useI18n();
 const link = useLinkStore();
@@ -34,7 +35,7 @@ async function calibrate() {
     const p = ps.params.get('ARSPD_OFFSET');
     result.value = { ok: true, text: t('setup.sensor.calDone', { v: p ? formatParamValue(p.type, p.value) : '?' }) };
   } catch (e) {
-    result.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    result.value = { ok: false, text: errorText(e) };
   } finally {
     busy.value = false;
   }

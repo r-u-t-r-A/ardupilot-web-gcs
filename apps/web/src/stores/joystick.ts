@@ -6,9 +6,10 @@ import {
   type JoystickCommand, type JoystickInput, type JoystickMapping,
 } from '@gcs/vehicle';
 import { i18n } from '../i18n/index.ts';
-import { speak } from '../speech.ts';
+import { speak, spoken } from '../speech.ts';
 import { useLinkStore } from './link.ts';
 import { useParamsStore } from './params.ts';
+import { errorText } from '../i18n/errors.ts';
 
 const KEY = 'gcs.joystick.v1';
 const POLL_MS = 20;
@@ -219,7 +220,7 @@ export const useJoystickStore = defineStore('joystick', () => {
     if (!locked()) return;
     void release();
     lost.value = reason;
-    speak(t('joystick.say.lost'), 'alert');
+    speak(spoken('joystick.say.lost'), 'alert');
   }
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose('hidden'));
   window.addEventListener('pagehide', () => void release());
@@ -232,7 +233,7 @@ export const useJoystickStore = defineStore('joystick', () => {
       const ok = r === MAV_RESULT.MAV_RESULT_ACCEPTED;
       lastCommand.value = { ok, text: ok ? t('flight.done', { what }) : t('flight.refused', { what, result: (MAV_RESULT[r] ?? String(r)).replace('MAV_RESULT_', '') }) };
     } catch (e) {
-      lastCommand.value = { ok: false, text: `${what}: ${e instanceof Error ? e.message : String(e)}` };
+      lastCommand.value = { ok: false, text: `${what}: ${errorText(e)}` };
     }
   }
 

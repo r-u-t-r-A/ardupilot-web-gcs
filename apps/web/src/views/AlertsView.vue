@@ -3,7 +3,7 @@ import { detectorStatus, hasAirspeedSensor, type Detector, type NumberSetting } 
 import EditInput from '../components/EditInput.vue';
 import { useAlertsStore } from '../stores/alerts.ts';
 import { useLinkStore } from '../stores/link.ts';
-import { speechBlocked, speechSupported, testVoice, voice } from '../speech.ts';
+import { speechBlocked, speechSupported, spoken, testVoice, voice } from '../speech.ts';
 
 const alerts = useAlertsStore();
 const link = useLinkStore();
@@ -27,7 +27,7 @@ function setNumber(d: Detector, s: NumberSetting, ev: Event) {
       <p>{{ $t('alerts.intro') }}</p>
       <div class="voice">
         <label class="check"><input v-model="voice.muted" type="checkbox" :disabled="!speechSupported" /> {{ $t('alerts.mute') }}</label>
-        <button :disabled="!speechSupported || voice.muted" @click="testVoice($t('alerts.voiceTest'))">{{ $t('alerts.testVoice') }}</button>
+        <button :disabled="!speechSupported || voice.muted" @click="testVoice(spoken('alerts.voiceTest'))">{{ $t('alerts.testVoice') }}</button>
         <RouterLink to="/voice">{{ $t('voice.settings') }}</RouterLink>
         <span v-if="!speechSupported" class="warn">{{ $t('alerts.voiceUnsupported') }}</span>
         <span v-else-if="speechBlocked" class="warn">{{ $t('alerts.voiceBlocked') }}</span>

@@ -8,6 +8,7 @@ import { rcRoles } from '../composables/rcRoles.ts';
 import { useJoystickStore } from '../stores/joystick.ts';
 import { useLinkStore } from '../stores/link.ts';
 import { useParamsStore } from '../stores/params.ts';
+import { errorText } from '../i18n/errors.ts';
 
 const joy = useJoystickStore();
 const link = useLinkStore();
@@ -74,7 +75,7 @@ async function take() {
     await joy.take(consent.value);
     if (joy.active) dialog.value?.close();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 const setRate = (ev: Event) => {

@@ -1,6 +1,7 @@
 {
   "app": {
-    "title": "ArduPilot Web GCS"
+    "title": "ArduPilot Web GCS",
+    "language": "Language"
   },
   "nav": {
     "overview": "Overview",
@@ -25,7 +26,8 @@
     "connect": "Connect",
     "disconnect": "Disconnect",
     "connecting": "Connecting…",
-    "autoConnect": "Auto-connect"
+    "autoConnect": "Auto-connect",
+    "serialPort": "Serial port"
   },
   "browser": {
     "noSerial": "This browser can't access USB/serial devices (WebSerial is only available in Chrome, Edge and Opera). You can still connect over WebSocket, or use the desktop app."
@@ -44,7 +46,8 @@
     "lost": "Link lost",
     "disconnected": "Disconnected",
     "msgsPerSec": "{n} msg/s",
-    "crcErrors": "{n} CRC errors"
+    "crcErrors": "{n} CRC errors",
+    "noVehicle": "No vehicle"
   },
   "vehicle": {
     "title": "Vehicle",
@@ -250,6 +253,21 @@
       "ekf": "EKF",
       "vibe": "Vibration",
       "rssi": "RSSI"
+    },
+    "hudLabel": "Attitude: roll {roll}°, pitch {pitch}°",
+    "noBattery": "No battery monitor configured",
+    "fixType": "Fix type {n}",
+    "home": "Home",
+    "vehicle": "Vehicle",
+    "role": {
+      "roll": "Roll",
+      "pitch": "Pitch",
+      "throttle": "Throttle",
+      "yaw": "Yaw",
+      "mode": "Flight mode",
+      "option": "Option {n}",
+      "function": "Function {n}",
+      "disabled": "Disabled"
     }
   },
   "setup": {
@@ -414,7 +432,11 @@
       "centre": "Centre all sticks and put the throttle down, then press OK.",
       "staged": "{n} channels calibrated. Review below, then write the changes.",
       "nothing": "No channel moved far enough. Nothing was changed.",
-      "channels": "Channel mapping"
+      "channels": "Channel mapping",
+      "ch": "Ch",
+      "min": "Min",
+      "trim": "Trim",
+      "max": "Max"
     },
     "sensor": {
       "enableHint": "Choose the sensor type, write, reboot, then refresh the parameters (Parameters → Refresh) to see all its settings.",
@@ -461,7 +483,7 @@
       "noOutput": "no output assigned",
       "alt": "{frame} motor layout, test letter and motor number: {motors}",
       "title": "Motor layout",
-      "explain": "Numbers are motor numbers: motor n drives the output whose SERVOx_FUNCTION is Motor n. Letters are the motor test order. Both match the motor order diagrams in the ArduPilot wiki.",
+      "explain": "Numbers are motor numbers: motor n is on the output whose SERVOx_FUNCTION is Motor n. Letters are the motor test order. Both match the motor order diagrams in the ArduPilot wiki.",
       "wiki": "Motor order diagrams (ArduPilot wiki)",
       "preview": "Preview of the change waiting in the pending bar. Write it and reboot to apply it.",
       "none": "No motor diagram for this frame class and type (helicopters, single/coaxial copters and scripted frames have none).",
@@ -622,6 +644,11 @@
       "connectedHint": "The connected board will be disconnected and flashed through the same port.",
       "done": "{chip} flashed and verified. The board is restarting.",
       "confirmText": "This writes {n} image(s) to the ESP32's flash."
+    },
+    "releaseName": {
+      "stable": "Stable ({version})",
+      "beta": "Beta ({version})",
+      "latest": "Latest development ({version})"
     }
   },
   "can": {
@@ -740,6 +767,38 @@
       "nav": "Waypoint navigation",
       "filters": "Filters and harmonic notch",
       "knob": "In-flight tuning knob (CH6 etc.)"
+    },
+    "field": {
+      "roll_p": "Roll P",
+      "pitch_p": "Pitch P",
+      "yaw_p": "Yaw P",
+      "position_p": "Position P",
+      "velocity_p": "Velocity P",
+      "velocity_i": "Velocity I",
+      "velocity_d": "Velocity D",
+      "velocity_imax": "Velocity IMAX",
+      "accel_p": "Accel P",
+      "accel_i": "Accel I",
+      "accel_d": "Accel D",
+      "accel_imax": "Accel IMAX",
+      "speed": "Speed",
+      "speed_up": "Speed up",
+      "speed_down": "Speed down",
+      "radius": "Radius",
+      "loiter_speed": "Loiter speed",
+      "gyro_filter": "Gyro filter",
+      "accel_filter": "Accel filter",
+      "notch_enable": "Notch enable",
+      "notch_mode": "Notch mode",
+      "notch_freq": "Notch freq",
+      "notch_bandwidth": "Notch bandwidth",
+      "notch_attenuation": "Notch attenuation",
+      "notch_reference": "Notch reference",
+      "harmonics": "Harmonics",
+      "options": "Options",
+      "tune": "Tune",
+      "min": "Min",
+      "max": "Max"
     }
   },
   "alerts": {
@@ -892,7 +951,8 @@
       "disarmed": "Disarmed",
       "linkLost": "Telemetry lost",
       "linkRestored": "Telemetry restored"
-    }
+    },
+    "noVoice": "There is no voice for this language on this device, so messages are spoken in English."
   },
   "joystick": {
     "heading": "Joystick",
@@ -1099,6 +1159,22 @@
       "battery": "Battery",
       "gps": "GPS satellites and HDOP",
       "motors": "Motor outputs"
-    }
+    },
+    "time": "Time"
+  },
+  "error": {
+    "noAck": "No COMMAND_ACK for {command}",
+    "cancelled": "{command} was cancelled or replaced by a newer command",
+    "noGps": "No GPS position",
+    "noVehicle": "No vehicle",
+    "notConnected": "Not connected",
+    "noMode": "This vehicle has no {mode} mode",
+    "invalidValue": "Invalid value: {value}",
+    "joystickEnded": "Joystick control ended",
+    "connect": "Could not connect to {url}",
+    "closed": "WebSocket closed ({code})",
+    "serialClosed": "Serial port closed",
+    "noParams": "No parameters received from the autopilot",
+    "someParams": "Only received {n} of {total} parameters"
   }
 }

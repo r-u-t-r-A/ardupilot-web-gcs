@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import type { ParamMetaMap } from '@gcs/param-meta';
 import type { Param, VehicleState } from '@gcs/vehicle';
 import { rcRoles } from '../../composables/rcRoles.ts';
 
+const { t } = useI18n();
 const props = defineProps<{
   vehicle: VehicleState | null;
   params: ReadonlyMap<string, Param>;
@@ -26,7 +28,7 @@ const rows = computed(() => {
   }
   return v.servo.map((us, i) => {
     const fn = pv(`SERVO${i + 1}_FUNCTION`);
-    const label = fn === undefined ? '' : fn === 0 ? 'Disabled' : props.meta[`SERVO${i + 1}_FUNCTION`]?.values?.find(([x]) => x === fn)?.[1] ?? `Function ${fn}`;
+    const label = fn === undefined ? '' : fn === 0 ? t('flight.role.disabled') : props.meta[`SERVO${i + 1}_FUNCTION`]?.values?.find(([x]) => x === fn)?.[1] ?? t('flight.role.function', { n: fn });
     return { n: i + 1, us, label };
   });
 });

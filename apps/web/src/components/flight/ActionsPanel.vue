@@ -5,6 +5,7 @@ import { MAV_RESULT } from '@gcs/mavlink';
 import { actionSupported, actionValueOk, DEFAULT_ACTIONS, VEHICLE_ACTIONS, type VehicleAction } from '@gcs/vehicle';
 import { useLinkStore } from '../../stores/link.ts';
 import { useSettingsStore } from '../../stores/settings.ts';
+import { errorText } from '../../i18n/errors.ts';
 
 const { t, te } = useI18n();
 const link = useLinkStore();
@@ -42,7 +43,7 @@ async function run(a: VehicleAction) {
     else if (r === MAV_RESULT.MAV_RESULT_ACCEPTED) result.value = { ok: true, text: t('flight.done', { what }) };
     else result.value = { ok: false, text: t('flight.refused', { what, result: (MAV_RESULT[r] ?? String(r)).replace('MAV_RESULT_', '') }) };
   } catch (e) {
-    result.value = { ok: false, text: `${what}: ${e instanceof Error ? e.message : String(e)}` };
+    result.value = { ok: false, text: `${what}: ${errorText(e)}` };
   } finally {
     busy.delete(a.id);
   }
