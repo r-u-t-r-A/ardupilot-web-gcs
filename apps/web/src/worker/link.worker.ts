@@ -3,7 +3,7 @@
  * All MAVLink parsing and vehicle logic runs here, off the UI thread. The UI gets one
  * state snapshot per frame at most, no matter how fast telemetry arrives.
  */
-import { AlertEngine, Callouts, CanForwarder, GcsLink, monitorAlerts, monitorCallouts, runAction, type LogEntry, type Say } from '@gcs/vehicle';
+import { AlertEngine, Callouts, CanForwarder, GcsLink, JoystickSender, monitorAlerts, monitorCallouts, runAction, type JoystickCommand, type LogEntry, type Say } from '@gcs/vehicle';
 import { DroneCanGcs } from '@gcs/dronecan';
 import type { FromWorker, LinkMethod, ToWorker } from './protocol.ts';
 
@@ -33,7 +33,12 @@ const say = (s: Say) => post({ t: 'say', say: s, time: Date.now() });
 let stopCallouts: () => void = () => undefined;
 
 let link = createLink();
+let joystick = createJoystick(link);
 let can = createCan(link);
+
+function createJoystick(l: GcsLink) {
+  return new JoystickSender(l, () => post({ t: 'joyLost' }));
+}
 
 /** DroneCAN tool: a GCS node on the autopilot's CAN bus, reached through MAVLink CAN forwarding. */
 function createCan(l: GcsLink) {
@@ -52,7 +57,7 @@ function createCan(l: GcsLink) {
 
 function createLink(): GcsLink {
   const l = new GcsLink({
-    send: (bytes) => post({ t: 'tx', bytes }, [bytes.buffer]),
+    send: (bytes, droppable) => post({ t: 'tx', bytes, droppable }, [bytes.buffer]),
     onChange: scheduleSnapshot,
     onStatusText: (text) => {
       post({ t: 'text', text });
@@ -78,6 +83,9 @@ const methods: Record<LinkMethod, (...args: never[]) => Promise<unknown>> = {
     postAlerts();
   },
   setCalloutSettings: async (s: unknown) => callouts.configure(s),
+  joystickStart: async (us: number[], rateHz: number) => joystick.start(us, rateHz),
+  joystickStop: () => joystick.release(),
+  joystickCommand: (c: JoystickCommand) => joystick.command(c),
   refreshParams: async () => void link.params.fetchAll(),
   setParam: (name: string, value: number) => link.params.set(name, value),
   reboot: () => link.reboot(),
@@ -130,21 +138,27 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data;
   switch (m.t) {
     case 'start':
+      joystick.stop();
       link.stop();
       can.fwd.stop(false);
       can.gcs.stop();
       resetAlerts();
       link = createLink();
+      joystick = createJoystick(link);
       can = createCan(link);
       link.start();
       scheduleSnapshot();
       break;
     case 'stop':
+      joystick.stop();
       can.fwd.stop(false);
       can.gcs.stop();
       link.stop();
       resetAlerts();
       callouts.disconnected(!!m.lost).forEach(say);
+      break;
+    case 'joy':
+      joystick.update(m.us);
       break;
     case 'rx':
       link.receive(m.bytes);

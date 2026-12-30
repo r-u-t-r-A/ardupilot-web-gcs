@@ -131,7 +131,7 @@ export function copterParams(plane = false): MockParam[] {
     ['RCMAP_PITCH', 2, I8],
     ['RCMAP_THROTTLE', 3, I8],
     ['RCMAP_YAW', 4, I8],
-    ['RC_OPTIONS', 32, I32],
+    ['RC_OPTIONS', 32, I32], ['RC_OVERRIDE_TIME', 3, F],
     ['RC_PROTOCOLS', 1, I32],
     ['STAT_BOOTCNT', 42, I16, 0],
     ['STAT_FLTTIME', 18234, I32, 0],
@@ -206,7 +206,7 @@ export function copterParams(plane = false): MockParam[] {
     // Only what the plane features use; SIM_ENGINE_MUL is ArduPilot SITL's own "engine failure" parameter
     const over = new Map([['ARSPD_TYPE', 1], ['ARSPD_USE', 1]]);
     for (const e of list) if (over.has(e[0])) e[1] = over.get(e[0])!;
-    list.push(['THR_MAX', 100, I8], ['THR_MIN', 0, I8], ['TRIM_THROTTLE', 50, I8], ['AIRSPEED_CRUISE', 18, F], ['AIRSPEED_MIN', 11, F], ['SIM_ENGINE_MUL', 1, F],
+    list.push(['THR_MAX', 100, I8], ['THR_MIN', 0, I8], ['TRIM_THROTTLE', 50, I8], ['AIRSPEED_CRUISE', 18, F], ['AIRSPEED_MIN', 11, F], ['THR_FAILSAFE', 1, I8], ['SIM_ENGINE_MUL', 1, F],
       // Test controls, not ArduPilot's: the airspeed, and 1 = stop sending anything
       ['MOCK_AIRSPEED', 18, F], ['MOCK_SILENT', 0, I8]);
   }

@@ -10,8 +10,8 @@ import { LogClient } from './logs.ts';
 import { boardNameFromBanner, decodeVersion, newVehicle, type LinkSnapshot, type StatusText, type VehicleState } from './state.ts';
 
 export interface GcsLinkOptions {
-  /** Write raw bytes to the transport. */
-  send(bytes: Uint8Array): void;
+  /** Write raw bytes to the transport. `droppable`: skip it rather than queue it on a busy link. */
+  send(bytes: Uint8Array, droppable?: boolean): void;
   /** Called (unthrottled) whenever the snapshot changed; the caller decides how often to publish. */
   onChange?(): void;
   onStatusText?(msg: StatusText): void;
@@ -30,6 +30,14 @@ export interface CommandOptions {
   retries?: number;
   /** Send as COMMAND_INT with this frame; params 5 and 6 are then integers (degrees x 1e7 for positions). */
   frame?: MAV_FRAME;
+  /**
+   * Replace a pending command with the same id (stop its retries, send this one now) instead of
+   * waiting for it. ACKs only carry the id, so a late one may be the old command's: success then
+   * needs `done()` to be true in a heartbeat well after sending.
+   */
+  supersede?: { done(): boolean };
+  /** Aborting stops the retries. */
+  signal?: AbortSignal;
   /** Called when the autopilot reports MAV_RESULT_IN_PROGRESS (progress 0-100 or 255 = unknown). */
   onProgress?(progress: number): void;
 }
@@ -37,6 +45,12 @@ export interface CommandOptions {
 export class CommandTimeoutError extends Error {
   constructor(readonly command: number) {
     super(`No COMMAND_ACK for ${MAV_CMD[command] ?? command}`);
+  }
+}
+
+export class CommandCancelledError extends Error {
+  constructor(readonly command: number) {
+    super(`${MAV_CMD[command] ?? command} was cancelled or replaced by a newer command`);
   }
 }
 
@@ -56,6 +70,7 @@ type Handler = (msg: AnyMavMessage) => void;
 interface Pending {
   resolve(r: MAV_RESULT): void;
   onAck(result: MAV_RESULT, progress: number): void;
+  cancel(): void;
 }
 
 const RAD = 180 / Math.PI;
@@ -81,6 +96,10 @@ export class GcsLink {
   private handlers = new Map<number, Set<Handler>>();
   private active = new Map<number, Pending>();
   private chains = new Map<number, Promise<MAV_RESULT>>();
+  /** Counts supersessions per command: queued commands of an older generation are dropped. */
+  private generations = new Map<number, number>();
+  /** When a command was given up: its ACK may still arrive, and be taken for the next one's. */
+  private abandoned = new Map<number, number>();
   private lastHeartbeat = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
   private msgCount = 0;
@@ -206,7 +225,8 @@ export class GcsLink {
         const ch = [d.chan1_raw, d.chan2_raw, d.chan3_raw, d.chan4_raw, d.chan5_raw, d.chan6_raw, d.chan7_raw, d.chan8_raw,
           d.chan9_raw, d.chan10_raw, d.chan11_raw, d.chan12_raw, d.chan13_raw, d.chan14_raw, d.chan15_raw, d.chan16_raw,
           d.chan17_raw, d.chan18_raw].map((x) => (x === 65535 ? 0 : x));
-        v.rc = { channels: ch.slice(0, Math.max(d.chancount, 8)), rssi: d.rssi, count: d.chancount };
+        // chancount is the receiver's: overridden channels can lie beyond it
+        v.rc = { channels: ch.slice(0, Math.max(d.chancount, 8, ...ch.map((x, i) => (x ? i + 1 : 0)))), rssi: d.rssi, count: d.chancount };
         return true;
       }
       case 'SERVO_OUTPUT_RAW': {
@@ -337,8 +357,8 @@ export class GcsLink {
 
   // ---- send path ----------------------------------------------------------------
 
-  send<K extends MessageName>(name: K, data: Partial<MessageMap[K]>): void {
-    this.opts.send(this.serializer.encode(name, data));
+  send<K extends MessageName>(name: K, data: Partial<MessageMap[K]>, opts: { droppable?: boolean } = {}): void {
+    this.opts.send(this.serializer.encode(name, data), opts.droppable);
   }
 
   target() {
@@ -365,7 +385,15 @@ export class GcsLink {
    */
   command(command: MAV_CMD, params: number[] = [], opts: CommandOptions = {}): Promise<MAV_RESULT> {
     const prev = this.chains.get(command) ?? Promise.resolve();
-    const run = prev.catch(() => undefined).then(() => this.commandNow(command, params, opts));
+    const replaces = !!opts.supersede && this.chains.has(command);
+    if (replaces) this.generations.set(command, (this.generations.get(command) ?? 0) + 1);
+    const generation = this.generations.get(command);
+    const run = prev.catch(() => undefined).then(() => {
+      if (opts.signal?.aborted || this.generations.get(command) !== generation) throw new CommandCancelledError(command);
+      const unsure = replaces || (!!opts.supersede && Date.now() - (this.abandoned.get(command) ?? 0) < 5000);
+      return this.commandNow(command, params, opts, unsure);
+    });
+    if (replaces) this.active.get(command)?.cancel();
     this.chains.set(command, run);
     void run.finally(() => {
       if (this.chains.get(command) === run) this.chains.delete(command);
@@ -373,7 +401,7 @@ export class GcsLink {
     return run;
   }
 
-  private commandNow(command: MAV_CMD, params: number[], opts: CommandOptions): Promise<MAV_RESULT> {
+  private commandNow(command: MAV_CMD, params: number[], opts: CommandOptions, unsure = false): Promise<MAV_RESULT> {
     const timeoutMs = opts.timeoutMs ?? 1500;
     const retries = opts.retries ?? 3;
     this.ensureAckHandler();
@@ -381,15 +409,23 @@ export class GcsLink {
       let attempt = 0;
       let done = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const started = Date.now();
+      let answer: MAV_RESULT | undefined; // while an ACK may still be the replaced command's
+      const cancel = () => {
+        this.abandoned.set(command, Date.now());
+        finish(() => reject(new CommandCancelledError(command)));
+      };
       const finish = (settle: () => void) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', cancel);
         if (this.active.get(command) === entry) this.active.delete(command);
         settle();
       };
       const entry: Pending = {
         resolve: (r) => finish(() => resolve(r)),
+        cancel,
         onAck: (result, progress) => {
           if (result === MAV_RESULT.MAV_RESULT_IN_PROGRESS) {
             opts.onProgress?.(progress);
@@ -397,11 +433,22 @@ export class GcsLink {
             timer = setTimeout(sendOnce, Math.max(timeoutMs, 5000)); // long-running: wait, don't resend early
             return;
           }
+          if (unsure) {
+            answer = result; // keep sending until the vehicle's state settles it
+            return;
+          }
           finish(() => resolve(result));
         },
       };
       const sendOnce = () => {
         if (done) return;
+        if (unsure && answer !== undefined && this.lastHeartbeat - started > 1000 && opts.supersede?.done()) {
+          return finish(() => resolve(MAV_RESULT.MAV_RESULT_ACCEPTED));
+        }
+        if (attempt > retries && answer !== undefined) {
+          const a = answer;
+          return finish(() => resolve(a === MAV_RESULT.MAV_RESULT_ACCEPTED ? MAV_RESULT.MAV_RESULT_FAILED : a));
+        }
         if (attempt > retries) {
           finish(() => reject(new CommandTimeoutError(command)));
           return;
@@ -415,6 +462,7 @@ export class GcsLink {
         else this.send('COMMAND_LONG', { ...common, confirmation, param5: p[4], param6: p[5], param7: p[6] });
       };
       this.active.set(command, entry);
+      opts.signal?.addEventListener('abort', cancel);
       sendOnce();
     });
   }
@@ -439,8 +487,9 @@ export class GcsLink {
   }
 
   /** Arm or disarm. force=true bypasses pre-arm checks (magic value 21196, as in Mission Planner). */
-  arm(arm: boolean, force = false): Promise<MAV_RESULT> {
-    return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0]);
+  arm(arm: boolean, force = false, signal?: AbortSignal): Promise<MAV_RESULT> {
+    // Never queue: a disarm must not wait for an unanswered arm
+    return this.command(MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, [arm ? 1 : 0, force ? 21196 : 0], { supersede: { done: () => this.vehicle?.armed === arm }, signal });
   }
 
   /**
@@ -472,7 +521,7 @@ export class GcsLink {
     return this.command(MAV_CMD.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, [1], { retries: 1 });
   }
 
-  setMode(customMode: number): Promise<MAV_RESULT> {
-    return this.command(MAV_CMD.MAV_CMD_DO_SET_MODE, [MAV_MODE_FLAG.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, customMode]);
+  setMode(customMode: number, signal?: AbortSignal): Promise<MAV_RESULT> {
+    return this.command(MAV_CMD.MAV_CMD_DO_SET_MODE, [MAV_MODE_FLAG.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, customMode], { supersede: { done: () => this.vehicle?.customMode === customMode }, signal });
   }
 }

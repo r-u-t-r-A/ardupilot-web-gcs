@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DataFlashLog, summarize } from '@gcs/dflog';
 import { demoFlightLog } from '@gcs/mock-vehicle';
-import { COPTER_MODE, MAV_RESULT, MavlinkSerializer } from '@gcs/mavlink';
+import { COPTER_MODE, MAV_CMD, MAV_RESULT, MavlinkSerializer } from '@gcs/mavlink';
 import { SimVehicle, type SimVehicleOptions } from '@gcs/mock-vehicle';
-import { CommandTimeoutError, GcsLink, hasBatteryMonitor, modeList } from '../src/index.ts';
+import { CommandCancelledError, CommandTimeoutError, GcsLink, hasBatteryMonitor, modeList, newVehicle } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (cond: () => boolean, ms = 3000) => {
@@ -101,9 +101,44 @@ describe('GcsLink against the mock vehicle', () => {
   it('serializes concurrent commands with the same id', async () => {
     const { link, vehicle } = setup();
     await until(() => link.vehicle !== null);
-    const results = await Promise.all([link.setMode(5), link.setMode(6), link.setMode(3)]);
+    const set = (mode: number) => link.command(MAV_CMD.MAV_CMD_DO_SET_MODE, [1, mode]);
+    const results = await Promise.all([set(5), set(6), set(3)]);
     expect(results).toEqual([0, 0, 0]);
     expect(vehicle.customMode).toBe(3);
+  });
+
+  it('a disarm replaces an unanswered arm at once, and ignores its late ACK', async () => {
+    let deaf = false;
+    const { link, vehicle } = setup({}, (b) => (deaf ? null : b));
+    await until(() => link.vehicle !== null);
+    const arms = () => vehicle.commands.filter((c) => c.command === MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM).map((c) => c.params[0]);
+    deaf = true;
+    const arm = link.arm(true);
+    arm.catch(() => undefined);
+    await until(() => arms().length === 1);
+    const disarm = link.arm(false);
+    await until(() => arms().length === 2, 200);
+    expect(vehicle.armed).toBe(false);
+    await expect(arm).rejects.toBeInstanceOf(CommandCancelledError);
+    vehicle.armed = true; // as if the disarm had been lost and only the arm got through
+    deaf = false;
+    vehicle.send('COMMAND_ACK', { command: MAV_CMD.MAV_CMD_COMPONENT_ARM_DISARM, result: 0, target_system: 255, target_component: 190 });
+    expect(await disarm).toBe(MAV_RESULT.MAV_RESULT_ACCEPTED);
+    expect(vehicle.armed).toBe(false);
+    expect(arms().slice(1)).not.toContain(1); // no more arm retries
+  });
+
+  it('aborting stops the retries', async () => {
+    const { link, vehicle } = setup({ dropCommands: 0 }, () => null);
+    link.vehicle = newVehicle(1, 1);
+    const stop = new AbortController();
+    const mode = link.setMode(5, stop.signal);
+    mode.catch(() => undefined);
+    await until(() => vehicle.commands.length === 1);
+    stop.abort();
+    await expect(mode).rejects.toBeInstanceOf(CommandCancelledError);
+    await sleep(1700);
+    expect(vehicle.commands).toHaveLength(1);
   });
 
   it('reassembles chunked STATUSTEXT', async () => {
