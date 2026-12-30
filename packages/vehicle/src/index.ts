@@ -14,3 +14,5 @@ export * from './mission.ts';
 export * from './logs.ts';
 export * from './motors.ts';
 export * from './actions.ts';
+export * from './alerts/index.ts';
+export * from './callouts.ts';

@@ -7,6 +7,8 @@
     "setup": "Setup",
     "parameters": "Parameters",
     "flightData": "Flight Data",
+    "alerts": "Alerts",
+    "voice": "Voice",
     "firmware": "Firmware",
     "dronecan": "DroneCAN",
     "tuning": "Tuning",
@@ -159,6 +161,7 @@
     "noServo": "No servo outputs received.",
     "tab": {
       "messages": "Messages",
+      "alerts": "Alerts",
       "rc": "RC input",
       "servo": "Servo output"
     },
@@ -736,6 +739,158 @@
       "nav": "Waypoint navigation",
       "filters": "Filters and harmonic notch",
       "knob": "In-flight tuning knob (CH6 etc.)"
+    }
+  },
+  "alerts": {
+    "heading": "Alerts",
+    "intro": "Watches the telemetry for signs that something is wrong and warns you early. This does not replace ArduPilot's failsafes. Alerts appear on Flight Data.",
+    "mute": "Mute voice",
+    "voiceOn": "Voice on",
+    "voiceOff": "Voice muted",
+    "testVoice": "Test voice",
+    "voiceTest": "Voice alerts are working",
+    "voiceUnsupported": "This browser has no speech output.",
+    "voiceBlocked": "The browser blocked speech. Click “Test voice” to allow it.",
+    "enabled": "Detector",
+    "enable": {
+      "auto": "Automatic",
+      "on": "Always on",
+      "off": "Off"
+    },
+    "severity": "Severity",
+    "level": {
+      "warning": "Warning",
+      "critical": "Critical"
+    },
+    "speak": "Speak this alert",
+    "defaults": "Reset to defaults",
+    "none": "No active alerts.",
+    "configure": "Configure alerts",
+    "ack": "Acknowledge",
+    "activeCount": "{n} active alert | {n} active alerts",
+    "estimated": "(estimated airspeed, less reliable)",
+    "state": {
+      "active": "Active",
+      "acked": "Acknowledged",
+      "end": {
+        "recovered": "Back to normal",
+        "reset": "Monitoring restarted"
+      }
+    },
+    "status": {
+      "on": "Monitoring this vehicle.",
+      "off": "Switched off.",
+      "noSensor": "Off: this vehicle has no airspeed sensor in use, and its estimated airspeed can cause false alerts. Choose “Always on” to use it anyway.",
+      "reduced": "Monitoring with an estimated airspeed: less reliable, because no airspeed sensor is in use.",
+      "unsupported": "Not available for this vehicle type."
+    },
+    "title": {
+      "throttleUp": "More throttle for the same airspeed",
+      "airspeedDown": "Less airspeed at the same throttle",
+      "saturated": "Full throttle and losing height"
+    },
+    "text": {
+      "throttleUp": "Throttle {throttle} % at {airspeed} m/s, baseline {baseline} %",
+      "airspeedDown": "{airspeed} m/s at {throttle} % throttle, baseline {baseline} m/s",
+      "saturated": "Throttle {throttle} %, sinking {sink} m/s at {airspeed} m/s"
+    },
+    "voice": {
+      "throttleUp": "Power check, throttle up {change} percent",
+      "airspeedDown": "Power check, airspeed down {change}",
+      "saturated": "Warning, full throttle and sinking"
+    },
+    "detector": {
+      "throttleAirspeed": {
+        "name": "Throttle vs airspeed (plane)",
+        "desc": "Compares the last seconds of steady, level flight with the minutes before. Needing much more throttle for the same airspeed, or flying slower at the same throttle, can mean a damaged propeller, a failing motor or ESC, or extra drag. Full throttle while losing height is always critical.",
+        "settings": {
+          "throttleRise": "Throttle rise that alerts",
+          "airspeedDrop": "Airspeed drop that alerts",
+          "hold": "Must last",
+          "window": "Compare the last",
+          "baseline": "With the baseline of the previous",
+          "airspeedMatch": "Same airspeed means within",
+          "throttleMatch": "Same throttle means within",
+          "maxClimb": "Level flight: climb or sink below",
+          "maxRoll": "Level flight: roll below"
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Voice",
+    "settings": "Voice settings",
+    "voice": "Voice",
+    "defaultVoice": "Browser default (English)",
+    "rate": "Speed",
+    "volume": "Volume",
+    "test": "Voice check, airspeed 14",
+    "blocked": "Voice blocked: click to allow",
+    "callouts": "Callouts",
+    "intro": "Reads out telemetry while you fly in the chosen modes, so you can keep your eyes on the aircraft.",
+    "enabled": "Speak callouts",
+    "armedOnly": "Only while armed",
+    "sensor": {
+      "ok": "Airspeed sensor in use and healthy.",
+      "unhealthy": "The airspeed sensor reports a fault: do not rely on the spoken airspeed.",
+      "none": "No airspeed sensor in use: the spoken airspeed is the autopilot's estimate and can be wrong."
+    },
+    "values": "Values to speak",
+    "value": {
+      "airspeed": "Airspeed",
+      "altitude": "Altitude above home",
+      "groundspeed": "Ground speed",
+      "climb": "Climb rate",
+      "throttle": "Throttle",
+      "voltage": "Battery voltage",
+      "remaining": "Battery remaining"
+    },
+    "modes": "Flight modes to speak in ({vehicle})",
+    "interval": "Every (seconds)",
+    "change": "Also when the airspeed changes by (0 = off)",
+    "unit": "Speed unit",
+    "units": {
+      "ms": "m/s",
+      "kmh": "km/h",
+      "kt": "kt"
+    },
+    "low": "Low airspeed warning",
+    "lowIntro": "In the modes above, says “Low speed” and the airspeed, more often than the normal callouts. Starts once the plane has flown faster than the limit.",
+    "lowEnabled": "Warn about low airspeed",
+    "lowSource": "Limit",
+    "source": {
+      "min": "Minimum airspeed parameter",
+      "stall": "Stall airspeed parameter (AIRSPEED_STALL)",
+      "manual": "Set here"
+    },
+    "lowSpeed": "Warn below (m/s)",
+    "lowMargin": "Margin above the parameter (m/s)",
+    "lowInterval": "Repeat every (seconds)",
+    "limit": "Warns below {n} {unit}.",
+    "noLimit": "This vehicle has no value for that parameter, so there is no warning. Choose another limit.",
+    "announce": "Announcements",
+    "announceIntro": "Lost telemetry is always announced in modes with callouts.",
+    "announcement": {
+      "mode": "Flight mode changes",
+      "arm": "Arming and disarming",
+      "link": "Telemetry lost and restored, in every mode",
+      "status": "Warnings from the vehicle"
+    },
+    "defaults": "Reset callouts to defaults",
+    "say": {
+      "airspeed": "Airspeed {n}",
+      "altitude": "altitude {n}",
+      "groundspeed": "ground speed {n}",
+      "climb": "climb {n}",
+      "throttle": "throttle {n}",
+      "voltage": "{n} volts",
+      "remaining": "battery {n} percent",
+      "lowSpeed": "Low speed, {n}",
+      "mode": "Mode {name}",
+      "armed": "Armed",
+      "disarmed": "Disarmed",
+      "linkLost": "Telemetry lost",
+      "linkRestored": "Telemetry restored"
     }
   },
   "plan": {

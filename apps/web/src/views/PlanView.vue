@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ALT_FRAMES, commandLabels, commandList, commandName, hasLocation } from '@gcs/mission';
 import { useLinkStore } from '../stores/link.ts';
+import EditInput from '../components/EditInput.vue';
 import { useMissionStore } from '../stores/mission.ts';
 import PlanMap from '../components/plan/PlanMap.vue';
 
@@ -130,11 +131,11 @@ function onKey(ev: KeyboardEvent) {
                 </select>
               </td>
               <td v-for="(k, j) in (['param1', 'param2', 'param3', 'param4'] as const)" :key="k">
-                <input :value="it[k]" :title="labelsFor(it.command)[j] || `P${j + 1}`" :placeholder="labelsFor(it.command)[j]" :aria-label="`${labelsFor(it.command)[j] || `P${j + 1}`} ${i + 1}`" inputmode="decimal" @change="setField(i, k, $event)" />
+                <EditInput :value="it[k]" :title="labelsFor(it.command)[j] || `P${j + 1}`" :placeholder="labelsFor(it.command)[j]" :aria-label="`${labelsFor(it.command)[j] || `P${j + 1}`} ${i + 1}`" inputmode="decimal" @change="setField(i, k, $event)" />
               </td>
-              <td><input :value="ll(it.x)" class="ll" :disabled="!hasLocation(ms.firmware, it.command)" :aria-label="`${$t('plan.lat')} ${i + 1}`" @change="setField(i, 'x', $event)" /></td>
-              <td><input :value="ll(it.y)" class="ll" :disabled="!hasLocation(ms.firmware, it.command)" :aria-label="`${$t('plan.lon')} ${i + 1}`" @change="setField(i, 'y', $event)" /></td>
-              <td><input :value="it.z" class="altc" :aria-label="`${$t('plan.alt')} ${i + 1}`" @change="setField(i, 'z', $event)" /></td>
+              <td><EditInput :value="ll(it.x)" class="ll" :disabled="!hasLocation(ms.firmware, it.command)" :aria-label="`${$t('plan.lat')} ${i + 1}`" @change="setField(i, 'x', $event)" /></td>
+              <td><EditInput :value="ll(it.y)" class="ll" :disabled="!hasLocation(ms.firmware, it.command)" :aria-label="`${$t('plan.lon')} ${i + 1}`" @change="setField(i, 'y', $event)" /></td>
+              <td><EditInput :value="it.z" class="altc" :aria-label="`${$t('plan.alt')} ${i + 1}`" @change="setField(i, 'z', $event)" /></td>
               <td>
                 <select class="frm" :value="it.frame" :aria-label="`${$t('plan.frame')} ${i + 1}`" @change="it.frame = Number(($event.target as HTMLSelectElement).value); ms.changed()">
                   <option v-for="f in ALT_FRAMES" :key="f.frame" :value="f.frame">{{ $t(`plan.frames.${f.key}`) }}</option>

@@ -4,5 +4,5 @@
     "types": ["vite/client", "w3c-web-serial", "w3c-web-usb"],
     "jsx": "preserve"
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "test/**/*.ts", "vite.config.ts"]
 }

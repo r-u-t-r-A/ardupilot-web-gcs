@@ -8,6 +8,8 @@ export const router = createRouter({
     { path: '/', name: 'overview', component: OverviewView },
     { path: '/parameters', name: 'parameters', component: () => import('./views/ParametersView.vue') },
     { path: '/flight', name: 'flight', component: () => import('./views/FlightDataView.vue') },
+    { path: '/alerts', name: 'alerts', component: () => import('./views/AlertsView.vue') },
+    { path: '/voice', name: 'voice', component: () => import('./views/VoiceView.vue') },
     { path: '/plan', name: 'plan', component: () => import('./views/PlanView.vue') },
     { path: '/logs', name: 'logs', component: () => import('./views/LogsView.vue') },
     { path: '/firmware', name: 'firmware', component: () => import('./views/FirmwareView.vue') },

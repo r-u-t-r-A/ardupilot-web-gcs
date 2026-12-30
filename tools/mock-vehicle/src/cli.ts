@@ -7,6 +7,8 @@
  * mode, since DTR/RTS can't travel over TCP) for flashing tests: one fresh chip per connection.
  *   npm run mock -- 5760 --esp32 5770 [--esp32-chip ESP32-S3]
  *
+ * With --plane <port> it also serves a fixed-wing that is already cruising (alerts, plane features).
+ *
  * Rebooting into the bootloader (MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN 3) switches the same
  * connection to a simulated ArduPilot bootloader; its REBOOT command boots the vehicle again,
  * like a USB autopilot re-enumerating.
@@ -22,12 +24,13 @@ const port = Number(args[0] && !args[0].startsWith('--') ? args[0] : 5760);
 const espPort = opt('esp32');
 const espChip = (opt('esp32-chip') ?? 'ESP32') as 'ESP32' | 'ESP32-S3';
 
-function serve(sock: Socket) {
+function serve(sock: Socket, plane = false) {
   const send = (b: Uint8Array) => sock.writable && sock.write(b);
   let handler: { receive(b: Uint8Array): void; stop?(): void };
   const boot = () => {
     const v = new SimVehicle({
       send,
+      plane,
       prearmFail: process.env.PREARM_FAIL === '1',
       onReboot: (toBootloader) => (toBootloader ? bootloader() : boot()),
       // In the STM32 ROM bootloader the board is a USB DFU device, not a serial port: silence,
@@ -59,6 +62,11 @@ createServer((sock) => {
   console.log(`GCS connected from ${sock.remoteAddress}:${sock.remotePort}`);
   serve(sock);
 }).listen(port, () => console.log(`mock ArduCopter listening on tcp://0.0.0.0:${port}`));
+
+const planePort = opt('plane');
+if (planePort) {
+  createServer((sock) => serve(sock, true)).listen(Number(planePort), () => console.log(`mock ArduPlane listening on tcp://0.0.0.0:${planePort}`));
+}
 
 if (espPort) {
   createServer((sock) => {

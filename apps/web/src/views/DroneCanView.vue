@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Health, Mode, formatCanValue, type CanParam, type ParamValue } from '@gcs/dronecan';
 import { buildsFor, parseApj, type Catalog } from '@gcs/flasher';
+import EditInput from '../components/EditInput.vue';
 import { useLinkStore } from '../stores/link.ts';
 import { useParamsStore } from '../stores/params.ts';
 import { useDroneCanStore } from '../stores/dronecan.ts';
@@ -281,7 +282,7 @@ const levels = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
               <td class="mono">{{ p.name }}</td>
               <td>
                 <input v-if="p.value.kind === 'bool'" type="checkbox" :checked="boolOn(p)" :aria-label="p.name" @change="edit(p, ($event.target as HTMLInputElement).checked)" />
-                <input v-else :value="formatCanValue(shown(p))" :aria-label="p.name" :inputmode="p.value.kind === 'string' ? 'text' : 'decimal'" spellcheck="false" @change="edit(p, ($event.target as HTMLInputElement).value)" />
+                <EditInput v-else :value="formatCanValue(shown(p))" :aria-label="p.name" :inputmode="p.value.kind === 'string' ? 'text' : 'decimal'" spellcheck="false" @change="edit(p, ($event.target as HTMLInputElement).value)" />
               </td>
               <td class="mono muted">{{ formatCanValue(p.defaultValue) }}</td>
               <td class="mono muted">{{ p.min.kind !== 'empty' || p.max.kind !== 'empty' ? `${formatCanValue(p.min)} … ${formatCanValue(p.max)}` : '' }}</td>

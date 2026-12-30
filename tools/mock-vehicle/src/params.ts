@@ -13,7 +13,7 @@ const { MAV_PARAM_TYPE_INT8: I8, MAV_PARAM_TYPE_INT16: I16, MAV_PARAM_TYPE_INT32
  * A plausible ArduCopter parameter set (~1000 entries) using real parameter names, so the
  * UI shows real metadata against the mock. Values are defaults, a few changed from default.
  */
-export function copterParams(): MockParam[] {
+export function copterParams(plane = false): MockParam[] {
   const list: [string, number, MAV_PARAM_TYPE, number?][] = [
     ['FORMAT_VERSION', 120, I16],
     ['SYSID_THISMAV', 1, I16],
@@ -201,6 +201,14 @@ export function copterParams(): MockParam[] {
     for (const s of ['RAW_SENS', 'EXT_STAT', 'RC_CHAN', 'POSITION', 'EXTRA1', 'EXTRA2', 'EXTRA3', 'PARAMS', 'ADSB']) {
       list.push([`SR${n}_${s}`, n === 0 ? 2 : 4, I16]);
     }
+  }
+  if (plane) {
+    // Only what the plane features use; SIM_ENGINE_MUL is ArduPilot SITL's own "engine failure" parameter
+    const over = new Map([['ARSPD_TYPE', 1], ['ARSPD_USE', 1]]);
+    for (const e of list) if (over.has(e[0])) e[1] = over.get(e[0])!;
+    list.push(['THR_MAX', 100, I8], ['THR_MIN', 0, I8], ['TRIM_THROTTLE', 50, I8], ['AIRSPEED_CRUISE', 18, F], ['AIRSPEED_MIN', 11, F], ['SIM_ENGINE_MUL', 1, F],
+      // Test controls, not ArduPilot's: the airspeed, and 1 = stop sending anything
+      ['MOCK_AIRSPEED', 18, F], ['MOCK_SILENT', 0, I8]);
   }
   // Remaining bulk: per-instance sensor/driver params, to get a realistic count (~1000).
   for (let n = 1; n <= 3; n++) {
