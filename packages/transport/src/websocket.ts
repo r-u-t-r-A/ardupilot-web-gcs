@@ -41,6 +41,10 @@ export class WebSocketTransport implements Transport {
     this.ws.send(data);
   }
 
+  busy(): boolean {
+    return !!this.ws?.bufferedAmount;
+  }
+
   /** ws-bridge control message (text frame); applied when the bridge relays a serial port. */
   async setSignals(s: { dtr?: boolean; rts?: boolean }): Promise<void> {
     this.control({ t: 'signals', ...s });

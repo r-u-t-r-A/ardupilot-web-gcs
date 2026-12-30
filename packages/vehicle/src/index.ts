@@ -16,3 +16,4 @@ export * from './motors.ts';
 export * from './actions.ts';
 export * from './alerts/index.ts';
 export * from './callouts.ts';
+export * from './joystick.ts';

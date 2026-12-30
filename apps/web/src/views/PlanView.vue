@@ -6,6 +6,7 @@ import { useLinkStore } from '../stores/link.ts';
 import EditInput from '../components/EditInput.vue';
 import { useMissionStore } from '../stores/mission.ts';
 import PlanMap from '../components/plan/PlanMap.vue';
+import { errorText } from '../i18n/errors.ts';
 
 const { t } = useI18n();
 const link = useLinkStore();
@@ -33,7 +34,7 @@ async function read() {
     message.value = { ok: true, text: t('plan.readDone', { n: ms.items.length }) };
     mapRef.value?.zoomToMission();
   } catch (e) {
-    message.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    message.value = { ok: false, text: errorText(e) };
   }
 }
 async function write() {
@@ -42,7 +43,7 @@ async function write() {
     await ms.write();
     message.value = { ok: true, text: t('plan.writeDone', { n: ms.items.length }) };
   } catch (e) {
-    message.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    message.value = { ok: false, text: errorText(e) };
   }
 }
 async function onFile(ev: Event) {
@@ -55,7 +56,7 @@ async function onFile(ev: Event) {
     message.value = { ok: true, text: t('plan.loaded', { n: ms.items.length, file: file.name }) };
     mapRef.value?.zoomToMission();
   } catch (e) {
-    message.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    message.value = { ok: false, text: errorText(e) };
   }
 }
 function save() {

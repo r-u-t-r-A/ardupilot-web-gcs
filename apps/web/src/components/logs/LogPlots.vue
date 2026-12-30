@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import type { Series } from '@gcs/dflog';
 import { logTime } from '../../format.ts';
 
+const { t } = useI18n();
 /**
  * Stacked plots sharing one time axis: one panel per unit (never two y-scales on one plot),
  * cursor and zoom synced across panels, flight modes as labelled bands (identity by text, not
@@ -92,7 +94,7 @@ function build() {
       scales: { x: { time: false, min: xRange[0], max: xRange[1] } },
       legend: { live: true },
       series: [
-        { label: 'Time', value: (_u, v) => (v == null ? '—' : logTime(v, 2)) },
+        { label: t('logs.time'), value: (_u, v) => (v == null ? '—' : logTime(v, 2)) },
         ...panel.series.map((s) => ({ label: s.label, stroke: s.color, width: 2, spanGaps: true, points: { show: false }, value: (_u: uPlot, v: number | null) => (v == null ? '—' : fmt(v)) })),
       ],
       axes: [

@@ -94,6 +94,8 @@ export class SimVehicle {
   private magCal?: { pct: number[]; timer: ReturnType<typeof setInterval> };
   /** Running motor test: outputs until `until`. */
   private motorTest?: { first: number; count: number; pwm: number; seconds: number; start: number };
+  /** RC_CHANNELS_OVERRIDE values in use, by channel index. */
+  private overrides = new Map<number, { us: number; at: number }>();
   private ftpSent = 0;
   private listSent = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -192,6 +194,7 @@ export class SimVehicle {
         this.streaming = true;
         this.banner();
       }
+      if (m.name === 'RC_CHANNELS_OVERRIDE' && m.sysid === this.param('SYSID_MYGCS')) this.onOverride(m.data);
       if (m.name === 'COMMAND_LONG') this.onCommand(m.data);
       if (m.name === 'COMMAND_INT') {
         const { x, y, z, frame, ...d } = m.data;
@@ -229,6 +232,22 @@ export class SimVehicle {
         this.canBus.transmit(null, { id: (m.data.id & 0x1fffffff) >>> 0, data: m.data.data.slice(0, m.data.len) });
       }
     }
+  }
+
+  /** As ArduPilot: channels 1-8 and 9-16 encode "ignore" and "release" differently, 17 and 18 are not used. */
+  private onOverride(d: MessageMap['RC_CHANNELS_OVERRIDE']): void {
+    for (let i = 0; i < 16; i++) {
+      const v = (d as unknown as Record<string, number>)[`chan${i + 1}_raw`];
+      if (v === 65535 || (i >= 8 && v === 0)) continue;
+      if (v === 0 || v === 65534) this.overrides.delete(i);
+      else this.overrides.set(i, { us: v, at: Date.now() });
+    }
+  }
+  /** Channel (1-based) override in force, if any; expires after RC_OVERRIDE_TIME. */
+  override(channel: number): number | undefined {
+    const o = this.overrides.get(channel - 1);
+    const timeout = this.param('RC_OVERRIDE_TIME') ?? 3;
+    return o && !((this.param('RC_OPTIONS') ?? 0) & 2) && (timeout < 0 || Date.now() - o.at < timeout * 1000) ? o.us : undefined;
   }
 
   private ack(command: number, result: MAV_RESULT): void {
@@ -647,6 +666,7 @@ export class SimVehicle {
       chan5_raw: 1165, chan6_raw: 1500, chan7_raw: 1000, chan8_raw: 2000,
       chan9_raw: 65535, chan10_raw: 65535, chan11_raw: 65535, chan12_raw: 65535, chan13_raw: 65535, chan14_raw: 65535,
       chan15_raw: 65535, chan16_raw: 65535, chan17_raw: 65535, chan18_raw: 65535,
+      ...Object.fromEntries([...this.overrides.keys()].flatMap((i) => (this.override(i + 1) === undefined ? [] : [[`chan${i + 1}_raw`, this.override(i + 1)]]))),
     });
     const mt = this.motorTest;
     const elapsed = mt ? (Date.now() - mt.start) / 1000 : 0;

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import type { ParamMetaMap } from '@gcs/param-meta';
 import type { Param, VehicleState } from '@gcs/vehicle';
+import { rcRoles } from '../../composables/rcRoles.ts';
 
+const { t } = useI18n();
 const props = defineProps<{
   vehicle: VehicleState | null;
   params: ReadonlyMap<string, Param>;
@@ -15,32 +18,17 @@ const MAX = 2200;
 const pct = (us: number) => Math.min(100, Math.max(0, ((us - MIN) / (MAX - MIN)) * 100));
 const pv = (name: string) => props.params.get(name)?.value;
 
-/** What each RC channel does, from RCMAP_*, FLTMODE_CH and RCn_OPTION (when params are loaded). */
-const rcRoles = computed(() => {
-  const roles = new Map<number, string>();
-  const map: [string, string][] = [['RCMAP_ROLL', 'Roll'], ['RCMAP_PITCH', 'Pitch'], ['RCMAP_THROTTLE', 'Throttle'], ['RCMAP_YAW', 'Yaw']];
-  for (const [p, label] of map) {
-    const ch = pv(p);
-    if (ch) roles.set(ch, label);
-  }
-  const fm = pv('FLTMODE_CH') ?? pv('MODE_CH');
-  if (fm) roles.set(fm, 'Flight mode');
-  for (let ch = 1; ch <= 16; ch++) {
-    const opt = pv(`RC${ch}_OPTION`);
-    if (opt && !roles.has(ch)) roles.set(ch, props.meta[`RC${ch}_OPTION`]?.values?.find(([v]) => v === opt)?.[1] ?? `Option ${opt}`);
-  }
-  return roles;
-});
+const roles = computed(() => rcRoles(props.params, props.meta));
 
 const rows = computed(() => {
   const v = props.vehicle;
   if (!v) return [];
   if (props.kind === 'rc') {
-    return v.rc.channels.map((us, i) => ({ n: i + 1, us, label: rcRoles.value.get(i + 1) ?? '' }));
+    return v.rc.channels.map((us, i) => ({ n: i + 1, us, label: roles.value.get(i + 1) ?? '' }));
   }
   return v.servo.map((us, i) => {
     const fn = pv(`SERVO${i + 1}_FUNCTION`);
-    const label = fn === undefined ? '' : fn === 0 ? 'Disabled' : props.meta[`SERVO${i + 1}_FUNCTION`]?.values?.find(([x]) => x === fn)?.[1] ?? `Function ${fn}`;
+    const label = fn === undefined ? '' : fn === 0 ? t('flight.role.disabled') : props.meta[`SERVO${i + 1}_FUNCTION`]?.values?.find(([x]) => x === fn)?.[1] ?? t('flight.role.function', { n: fn });
     return { n: i + 1, us, label };
   });
 });

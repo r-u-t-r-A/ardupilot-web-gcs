@@ -4,6 +4,7 @@ import type { LogEntry, LogProgress } from '@gcs/vehicle';
 import type { OpenResult } from '../worker/dflog.worker.ts';
 import { LogReader } from '../logs/reader.ts';
 import { useLinkStore } from './link.ts';
+import { errorText } from '../i18n/errors.ts';
 
 /** Vehicle log list/download state, and the log open for review. */
 export const useLogsStore = defineStore('logs', () => {
@@ -22,7 +23,7 @@ export const useLogsStore = defineStore('logs', () => {
       entries.value = await link.call('logList');
       listed.value = true;
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e);
+      error.value = errorText(e);
     } finally {
       listing.value = false;
     }
@@ -36,7 +37,7 @@ export const useLogsStore = defineStore('logs', () => {
     try {
       return await link.call('logDownload', { id: entry.id, size: entry.size, timeUtc: entry.timeUtc }); // plain object: a reactive proxy can't be posted to the worker
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e);
+      error.value = errorText(e);
       return undefined;
     } finally {
       downloading.value = undefined;
@@ -69,7 +70,7 @@ export const useLogsStore = defineStore('logs', () => {
       opened.value = { ...res, name };
     } catch (e) {
       r.dispose();
-      openError.value = e instanceof Error ? e.message : String(e);
+      openError.value = errorText(e);
     } finally {
       opening.value = false;
     }

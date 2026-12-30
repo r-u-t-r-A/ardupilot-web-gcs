@@ -6,7 +6,7 @@ import EditInput from '../components/EditInput.vue';
 import { useCalloutsStore } from '../stores/callouts.ts';
 import { useLinkStore } from '../stores/link.ts';
 import { useParamsStore } from '../stores/params.ts';
-import { speechBlocked, speechSupported, testVoice, voice, voices } from '../speech.ts';
+import { speechBlocked, speechLanguage, speechSupported, spoken, testVoice, voice, voices } from '../speech.ts';
 
 const callouts = useCalloutsStore();
 const link = useLinkStore();
@@ -45,6 +45,7 @@ const limitText = computed(() => (limit.value === undefined ? undefined : (limit
       <h2>{{ $t('voice.heading') }}</h2>
       <p v-if="!speechSupported" class="warn">{{ $t('alerts.voiceUnsupported') }}</p>
       <p v-else-if="speechBlocked" class="warn">{{ $t('alerts.voiceBlocked') }}</p>
+      <p v-if="speechLanguage !== $i18n.locale" class="warn">{{ $t('voice.noVoice') }}</p>
       <div class="fields">
         <label>
           {{ $t('voice.voice') }}
@@ -58,7 +59,7 @@ const limitText = computed(() => (limit.value === undefined ? undefined : (limit
       </div>
       <div class="row">
         <label class="check"><input v-model="voice.muted" type="checkbox" /> {{ $t('alerts.mute') }}</label>
-        <button :disabled="!speechSupported || voice.muted" @click="testVoice($t('voice.test'))">{{ $t('alerts.testVoice') }}</button>
+        <button :disabled="!speechSupported || voice.muted" @click="testVoice(spoken('voice.test'))">{{ $t('alerts.testVoice') }}</button>
       </div>
     </section>
 

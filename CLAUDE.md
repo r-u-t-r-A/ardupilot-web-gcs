@@ -66,7 +66,7 @@ packages/
   transport/   Transport interface (like MP's ICommsSerial): WebSerial, WebSocket
   vehicle/     GcsLink (one connection): vehicle state, heartbeat, command queue, params
                (MAVFTP param.pck + PARAM_REQUEST_LIST fallback), MAVFTP client, calibrations,
-               missions, alerts (abnormal flight detectors), voice callouts, CAN forwarding, initial-tuning calculator, .param files
+               missions, alerts (abnormal flight detectors), voice callouts, joystick mapping and sender, CAN forwarding, initial-tuning calculator, .param files
   param-meta/  apm.pdef.xml parser + version-matched doc URLs (autotest.ardupilot.org)
   flasher/     .apj parser, ArduPilot serial bootloader (port of MP Uploader.cs), firmware catalogue
   mission/     mission items, command labels (from MP mavcmd.xml), .waypoints/.plan files, geo
@@ -107,7 +107,15 @@ Key design rules. Most were learned from bugs; keep them:
 - **ArduPilot hides parameter groups until enabled and rebooted** (e.g. `BATT_MONITOR=0`
   hides `BATT_*`, `ARSPD_ENABLE=0` hides `ARSPD_TYPE`). Screens must show the gate
   parameter and explain enable → write → reboot → refresh.
-- **UI strings go in `apps/web/src/i18n/en.json`** (English only for now). Size everything in
+- **UI strings go in `apps/web/src/i18n/en.json` and `pl.json`** (`test/i18n.test.ts` checks that they match:
+  keys, placeholders, parameter names, plural forms). Polish has three plural forms, or four with a
+  separate one for zero. Texts must not be hardcoded in components.
+  - Polish terms chosen by the user: roll/pitch/yaw stay in English, throttle = przepustnica (not gaz),
+    airspeed = prędkość powietrzna, RC transmitter = aparatura RC.
+  - Errors thrown in packages are English; `i18n/errors.ts` translates the ones seen while operating a vehicle.
+  - Speak texts with `spoken()` from `speech.ts`: it falls back to English when the device has no voice for
+    the app's language. ArduPilot's own messages are always spoken as English.
+- Size everything in
   `rem` so OS/browser scaling works; e2e tests run at 1× and 2× device scale.
 - **Safety:** arming asks for confirmation (force arm is a separate opt-in). Motor test and
   ESC calibration require a "propellers removed" checkbox. Disarm is immediate. Flashing
@@ -139,6 +147,9 @@ Key design rules. Most were learned from bugs; keep them:
   - `e2e/alerts.spec.ts` uses the plane mock through its own bridge (`PLANE_BRIDGE`, ws 8796); the
     `SIM_ENGINE_MUL` parameter reduces its thrust, as in SITL. `e2e/voice.spec.ts` uses it too, with
     the mock-only `MOCK_AIRSPEED` and `MOCK_SILENT`.
+  - `e2e/joystick.spec.ts` scripts `navigator.getGamepads` (tests set `window.pad`, null = unplugged)
+    and `document.visibilityState`. The mock applies `RC_CHANNELS_OVERRIDE` like ArduPilot, including
+    the GCS id check and the `RC_OVERRIDE_TIME` timeout.
 - **Real hardware (`e2e-hw/`, opt-in):** must stay **read-only**: never arm, change mode,
   calibrate or spin motors. The single exception is writing `DISARM_DELAY` + 1 and
   restoring it.
@@ -194,6 +205,24 @@ Key design rules. Most were learned from bugs; keep them:
     late airspeed is worse than none.
   - Lost telemetry is always announced where callouts were active: silence must not sound like
     "all fine".
+- **Joystick:** a gamepad or RC transmitter (USB joystick mode) drives RC channels over telemetry with
+  `RC_CHANNELS_OVERRIDE`, as in MP. `packages/vehicle/src/joystick.ts`:
+  - `JoystickMapper` runs on the page (`stores/joystick.ts`), because only the page can read the
+    device. `JoystickSender` runs in the link worker and releases all channels when the page sends no
+    stick data for 0.5 s.
+  - Control is released when the page is hidden: Chrome then keeps returning the old stick values, so
+    the dead-man check can't notice. It never restarts by itself; the user takes control again.
+  - Stick frames are `droppable`: skipped while earlier writes are pending, and sent less often when
+    `RADIO_STATUS.txbuf` is low. Late stick positions are worse than none. Release frames are never dropped.
+  - "Ignore" is 65535 on channels 1-8 and 0 on 9-16; "release" is 0 on 1-8 and 65534 on 9-16.
+  - Actions (mode, arm, disarm) fire on a change only, never on the positions at take-over. Arming needs
+    a 1 s hold and is never forced. Mode actions store their firmware, as mode numbers differ.
+  - `takeoverRisks` lists what taking control would change. ArduPilot acts on a switch channel's new
+    position at once, even in flight, so an arm/disarm/E-stop channel in another position blocks it.
+  - Any override hides the loss of the RC receiver from ArduPilot (seen in SITL): unmapped channels
+    freeze without a failsafe. So mapping only some sticks needs the user's consent.
+  - `link.arm`/`link.setMode` replace a pending command instead of queueing behind it. ACKs carry only
+    the command id, so success then needs a matching heartbeat.
 - **Setup:** frame and board orientation, accelerometer (6-position + level), compass
   (onboard calibration, device ids decoded), radio calibration, servo outputs, flight modes,
   failsafes, battery (with a calibration helper), serial ports, rangefinder, airspeed, optical
@@ -241,14 +270,15 @@ Key design rules. Most were learned from bugs; keep them:
   Data map.
 - **Tauri desktop build:** native serial/UDP/TCP, direct firmware downloads (no CORS).
 - **Other MP screens not ported:** OSD, gimbal/mount, ADS-B, RTK/GPS inject (NTRIP),
-  SiK radio configuration, joystick, MAVLink inspector/terminal, MAVFTP file browser,
+  SiK radio configuration, MAVLink inspector/terminal, MAVFTP file browser,
   CubeID, compass-motor calibration, FFT setup, helicopter setup, antenna tracker, plane and
   rover tuning screens, user-defined parameter lists.
 - **Actions not ported from MP:** resume mission, set loiter radius, mount mode, raw sensor view.
 - **Protocol features:** MAVLink 2 signing (signed frames are accepted, but signatures are not
   verified or produced), external-flash (`extf`) images, DroneCAN over CAN FD and SLCAN,
   DroneCAN dynamic node allocation, multiple vehicles on one link.
-- **Translations** (keys exist; only `en.json`).
+- **Translations:** other languages than English and Polish. Still English in every language: parameter docs and
+  ArduPilot's messages (they come from ArduPilot), mission command names, firmware flashing logs and rarer errors.
 
 ## Known limitations
 
@@ -261,6 +291,11 @@ Key design rules. Most were learned from bugs; keep them:
 - **Parameter docs are version-matched only for official releases** (`versioned/<Vehicle>/stable-x.y.z`).
   Beta/dev firmware falls back to master docs, where renamed parameters show without
   descriptions.
+- **Joystick control needs a visible page:** it is released when the tab is hidden or the window
+  minimised. It has not been tried with a real device or aircraft. Through `ws-bridge --serial`, the
+  app can't see the bridge's own write queue, so only `RADIO_STATUS` shows a busy radio there. A
+  wireless gamepad that dies while its USB dongle stays plugged in may keep reporting its last
+  position; the browser gives no way to tell.
 - **Slow telemetry radios:** parameter loads over MAVFTP take about 10 s at 2 KB/s. DroneCAN
   forwarding needs the autopilot's USB, since a radio link is far too slow.
 - **The autopilot's own DroneCAN node** can't answer GetNodeInfo through MAVLink forwarding, so

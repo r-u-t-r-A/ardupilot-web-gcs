@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { GeoJSONSource, LngLatBoundsLike, Map as MlMap, Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -6,6 +7,7 @@ import { useMissionStore } from '../../stores/mission.ts';
 import { useLinkStore } from '../../stores/link.ts';
 import { BASEMAPS, basemapStyle, savedBasemap, type Basemap } from '../map/basemaps.ts';
 
+const { t } = useI18n();
 /** Mission map: click to add a waypoint, drag markers to move them (Mission Planner's Flight Plan map). */
 const ms = useMissionStore();
 const link = useLinkStore();
@@ -94,7 +96,7 @@ function rebuild() {
       const el = document.createElement('div');
       el.className = 'home-marker';
       el.textContent = 'H';
-      el.title = 'Home';
+      el.title = t('flight.home');
       homeMarker = new ml.Marker({ element: el });
     }
     homeMarker.setLngLat([h.lon, h.lat]).addTo(m);
@@ -125,7 +127,7 @@ watch(() => link.vehicle?.position, (p) => {
   if (!vehicleMarker) {
     const el = document.createElement('div');
     el.className = 'vehicle-dot';
-    el.title = 'Vehicle';
+    el.title = t('flight.vehicle');
     vehicleMarker = new ml.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(m);
     if (!ms.path.length) m.jumpTo({ center: [p.lon, p.lat], zoom: 16 });
   } else vehicleMarker.setLngLat([p.lon, p.lat]);

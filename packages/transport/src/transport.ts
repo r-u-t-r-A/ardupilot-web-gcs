@@ -18,6 +18,8 @@ export interface Transport {
   open(events: TransportEvents): Promise<void>;
   write(data: Uint8Array): Promise<void>;
   close(): Promise<void>;
+  /** Earlier writes are still waiting to go out, where write() resolving doesn't tell. */
+  busy?(): boolean;
   /** Serial control lines (true = asserted), e.g. to reset an ESP32 into its ROM loader. */
   setSignals?(s: { dtr?: boolean; rts?: boolean }): Promise<void>;
   /** Change the baud rate of an open link (serial only; ignored where there is no baud rate). */

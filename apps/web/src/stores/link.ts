@@ -7,9 +7,11 @@ import { useParamsStore } from './params.ts';
 import { useCalStore } from './cal.ts';
 import { useCalloutsStore } from './callouts.ts';
 import { useDroneCanStore } from './dronecan.ts';
+import { useJoystickStore } from './joystick.ts';
 import { useLogsStore } from './logs.ts';
 import { useAlertsStore } from './alerts.ts';
 import { useMissionStore } from './mission.ts';
+import { errorText } from '../i18n/errors.ts';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 
@@ -31,6 +33,8 @@ export const useLinkStore = defineStore('link', () => {
   let transport: Transport | undefined;
   let worker: Worker | undefined;
   let nextCallId = 1;
+  let pendingWrites = 0;
+  let lastWrite: Promise<unknown> = Promise.resolve();
   const calls = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
 
   const post = (m: ToWorker, transfer: Transferable[] = []) => worker?.postMessage(m, { transfer });
@@ -42,7 +46,14 @@ export const useLinkStore = defineStore('link', () => {
       const m = ev.data;
       switch (m.t) {
         case 'tx':
-          transport?.write(m.bytes).catch(() => undefined); // a dead link is reported via close()
+          if (m.droppable && (pendingWrites || transport?.busy?.())) break;
+          pendingWrites++;
+          lastWrite = (transport?.write(m.bytes) ?? Promise.resolve())
+            .catch(() => undefined) // a dead link is reported via close()
+            .finally(() => pendingWrites--);
+          break;
+        case 'joyLost':
+          useJoystickStore().onStale();
           break;
         case 'snap':
           snapshot.value = m.snap;
@@ -114,7 +125,7 @@ export const useLinkStore = defineStore('link', () => {
     } catch (e) {
       transport = undefined;
       connection.value = 'disconnected';
-      error.value = e instanceof Error ? e.message : String(e);
+      error.value = errorText(e);
       throw e;
     }
     connection.value = 'connected';
@@ -122,6 +133,11 @@ export const useLinkStore = defineStore('link', () => {
   }
 
   async function disconnect(): Promise<void> {
+    const joystick = useJoystickStore();
+    if (joystick.active) {
+      // While the vehicle can still be told; a stuck port must not keep us connected
+      await Promise.race([joystick.release().then(() => lastWrite), new Promise((r) => setTimeout(r, 1000))]);
+    }
     const t = transport;
     transport = undefined;
     post({ t: 'stop' });
@@ -138,8 +154,10 @@ export const useLinkStore = defineStore('link', () => {
     });
   }
 
+  const sendJoystick = (us: number[]) => post({ t: 'joy', us });
+
   /** The open transport (the flasher needs to know which port/URL to come back to). */
   const currentTransport = () => transport;
 
-  return { connection, error, transportLabel, snapshot, vehicle, texts, connect, disconnect, call, currentTransport };
+  return { connection, error, transportLabel, snapshot, vehicle, texts, connect, disconnect, call, sendJoystick, currentTransport };
 });

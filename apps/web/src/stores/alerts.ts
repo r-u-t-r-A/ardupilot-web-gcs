@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { DETECTORS, sanitizeAlertSettings, type Alert, type AlertSettings, type AlertSnapshot } from '@gcs/vehicle';
 import { i18n } from '../i18n/index.ts';
-import { speak } from '../speech.ts';
+import { speak, spoken, spokenNumber } from '../speech.ts';
 import { useLinkStore } from './link.ts';
 
 const KEY = 'gcs.alerts.v1';
@@ -36,9 +36,9 @@ export const useAlertsStore = defineStore('alerts', () => {
   const recent = computed(() => snap.value.recent);
   const unacknowledged = computed(() => active.value.filter((a) => !a.acked));
 
-  const round = (a: Alert) => Object.fromEntries(Object.entries(a.values).map(([k, v]) => [k, k === 'sink' || (a.code === 'airspeedDown' && k === 'change') ? v.toFixed(1) : Math.round(v)]));
+  const round = (a: Alert, num = (v: number, digits = 0) => v.toFixed(digits)) => Object.fromEntries(Object.entries(a.values).map(([k, v]) => [k, k === 'sink' || (a.code === 'airspeedDown' && k === 'change') ? num(v, 1) : num(Math.round(v))]));
   const text = (a: Alert) => i18n.global.t(`alerts.text.${a.code}`, round(a));
-  const spoken = (a: Alert) => i18n.global.t(`alerts.voice.${a.code}`, round(a));
+  const voiceText = (a: Alert) => spoken(`alerts.voice.${a.code}`, round(a, spokenNumber));
 
   /** What was last said, by alert id: each alert is spoken when raised and when it gets worse. */
   const said = new Map<number, string>();
@@ -47,7 +47,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     for (const a of s.active) {
       if (said.get(a.id) === a.level || a.acked) continue;
       said.set(a.id, a.level);
-      if (settings.value[a.detector]?.voice) speak(spoken(a), 'alert');
+      if (settings.value[a.detector]?.voice) speak(voiceText(a), 'alert');
     }
   }
   const ack = (id: number) => link.call('ackAlert', id);

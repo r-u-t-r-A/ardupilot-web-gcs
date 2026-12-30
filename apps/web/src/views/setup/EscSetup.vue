@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useLinkStore } from '../../stores/link.ts';
 import { useParamsStore } from '../../stores/params.ts';
 import ParamList from '../../components/setup/ParamList.vue';
+import { errorText } from '../../i18n/errors.ts';
 
 const link = useLinkStore();
 const ps = useParamsStore();
@@ -24,7 +25,7 @@ async function start() {
     await link.call('setParam', 'ESC_CALIBRATION', 3);
     result.value = { ok: true, text: 'armed' };
   } catch (e) {
-    result.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    result.value = { ok: false, text: errorText(e) };
   }
 }
 </script>
