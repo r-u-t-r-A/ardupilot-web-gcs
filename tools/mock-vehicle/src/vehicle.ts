@@ -196,6 +196,7 @@ export class SimVehicle {
       }
       if (m.name === 'RC_CHANNELS_OVERRIDE' && m.sysid === this.param('SYSID_MYGCS')) this.onOverride(m.data);
       if (m.name === 'COMMAND_LONG') this.onCommand(m.data);
+      if (m.name === 'TIMESYNC' && m.data.tc1 === 0n) this.send('TIMESYNC', { tc1: BigInt(Date.now()) * 1_000_000n, ts1: m.data.ts1 });
       if (m.name === 'COMMAND_INT') {
         const { x, y, z, frame, ...d } = m.data;
         this.onCommand({ ...d, confirmation: 0, param5: x, param6: y, param7: z }, frame);

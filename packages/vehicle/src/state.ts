@@ -73,6 +73,8 @@ export interface LinkSnapshot {
   /** Valid MAVLink messages received in the last second. */
   messagesPerSecond: number;
   crcErrors: number;
+  /** Time to the vehicle and back, ms; undefined until it has answered once. */
+  delayMs?: number;
   vehicle: VehicleState | null;
 }
 

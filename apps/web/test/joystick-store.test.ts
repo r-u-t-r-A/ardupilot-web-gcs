@@ -126,3 +126,50 @@ it('never uses another device, or one that lacks a mapped input', async () => {
   await run(100);
   expect([joy.active, joy.lost]).toEqual([false, 'inputs']);
 });
+
+/** The only controller: strict before the flight, never in the way during it. */
+it('only controller: no start without a failsafe or over a slow link, but control can be taken again in the air', async () => {
+  const joy = await open();
+  const ps = h.params as { params: Map<string, { value: number }> };
+  joy.only = true;
+  ps.params = new Map([['FS_THR_ENABLE', { value: 0 }]]);
+  expect([joy.grounded, joy.canTake]).toEqual(['failsafe', false]);
+  ps.params = new Map([['FS_THR_ENABLE', { value: 1 }]]);
+  expect([joy.grounded, joy.canTake]).toEqual([undefined, true]);
+  h.link.snapshot = { status: 'connected', delayMs: 2000 };
+  expect([joy.grounded, joy.slow, joy.canTake]).toEqual(['delay', true, false]);
+  h.link.vehicle = { firmware: 'copter', armed: true, rc: { channels: [] } };
+  expect([joy.grounded, joy.canTake]).toEqual([undefined, true]);
+});
+
+it('only controller: RC from elsewhere is pointed out on the ground, and needs consent', async () => {
+  const joy = await open();
+  await run(100);
+  const rc = { channels: Array(16).fill(1500) };
+  h.link.vehicle = { firmware: 'copter', armed: false, rc };
+  expect(joy.risks.some((r) => r.kind === 'foreign')).toBe(false); // there may be a transmitter
+  joy.only = true;
+  expect(joy.risks.filter((r) => r.kind === 'foreign')).toEqual([{ kind: 'foreign', channel: 0, block: false }]);
+  await joy.take(false);
+  expect(joy.active).toBe(false);
+  h.link.vehicle = { firmware: 'copter', armed: true, rc };
+  expect(joy.risks.some((r) => r.kind === 'foreign')).toBe(false);
+});
+
+it('notices two sources taking turns on a channel', async () => {
+  const joy = await open();
+  const report = (roll: number) => (h.link.vehicle = { firmware: 'copter', armed: false, rc: { channels: [roll, 1500, 1000, 1500, 0, 0, 0, 0, 1000] } });
+  report(1500);
+  await joy.take(true);
+  await run(1600);
+  for (let i = 0; i < 12; i++) {
+    report(1500);
+    await run(250);
+  }
+  expect(joy.notFollowed).not.toContain(1);
+  for (let i = 0; i < 12; i++) {
+    report(i % 2 ? 1500 : 988);
+    await run(250);
+  }
+  expect(joy.notFollowed).toContain(1);
+});

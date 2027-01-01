@@ -118,12 +118,15 @@ const setRate = (ev: Event) => {
       </ul>
       <p v-else-if="ps.state === 'ready'" class="ok">{{ $t('joystick.noIssues') }}</p>
       <p v-if="joy.lost" class="error" role="alert">{{ $t(`joystick.lost.${joy.lost}`) }}</p>
+      <label class="check only"><input v-model="joy.only" type="checkbox" :disabled="joy.active" /> {{ $t('joystick.only') }}</label>
+      <p v-if="joy.slow" class="warn">{{ $t('joystick.slow', { ms: joy.delay }) }}</p>
       <div class="row">
         <button v-if="!joy.active" class="primary" :disabled="!joy.canTake" @click="openTake">{{ $t('joystick.take') }}</button>
         <button v-else class="danger" @click="joy.release()">{{ $t('joystick.release') }}</button>
         <span v-if="joy.active" class="ok">{{ $t('joystick.inControl') }}</span>
         <span v-else-if="link.connection !== 'connected'" class="muted">{{ $t('joystick.needVehicle') }}</span>
         <span v-else-if="ps.state !== 'ready'" class="muted">{{ $t('joystick.needParams') }}</span>
+        <span v-else-if="joy.grounded" class="error">{{ $t(`joystick.grounded.${joy.grounded}`) }}</span>
         <span v-else-if="joy.device && !joy.mapped" class="muted">{{ $t('joystick.needMapping') }}</span>
         <span v-else-if="joy.missing.length" class="warn">{{ $t('joystick.missing', { inputs: joy.missing.map((m) => $t(`joystick.${m.type}`, { n: m.index + 1 })).join(', ') }) }}</span>
         <label class="rate">{{ $t('joystick.rate') }} <EditInput type="number" v-bind="L.rate" :value="joy.rate" :disabled="joy.active" @change="setRate" /></label>
@@ -222,6 +225,9 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.only {
   margin-bottom: 0.75rem;
 }
 .device select {

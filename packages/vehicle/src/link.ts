@@ -106,6 +106,9 @@ export class GcsLink {
   private messagesPerSecond = 0;
   private chunks = new Map<number, string>();
   private lastHomeRequest = 0;
+  /** When the unanswered TIMESYNC requests were sent, ms. */
+  private pings: number[] = [];
+  private roundTrip?: number;
 
   constructor(private readonly opts: GcsLinkOptions) {
     this.params = new ParamManager(this, (e) => opts.onParams?.(e));
@@ -133,6 +136,7 @@ export class GcsLink {
       status: this.status,
       messagesPerSecond: this.messagesPerSecond,
       crcErrors: this.parser.stats.crcErrors,
+      delayMs: this.delayMs(),
       vehicle: this.vehicle,
     };
   }
@@ -190,6 +194,13 @@ export class GcsLink {
     if (!this.isFromVehicle(m)) return false;
     const v = this.vehicle!;
     switch (m.name) {
+      case 'TIMESYNC': {
+        const sent = Number(m.data.ts1 / 1_000_000n);
+        if (m.data.tc1 === 0n || !this.pings.includes(sent)) return false; // a request, or not our answer
+        this.roundTrip = Math.max(0, Date.now() - sent);
+        this.pings = this.pings.filter((t) => t > sent);
+        return true;
+      }
       case 'ATTITUDE':
         v.attitude = { roll: m.data.roll * RAD, pitch: m.data.pitch * RAD, yaw: m.data.yaw * RAD };
         return true;
@@ -340,8 +351,30 @@ export class GcsLink {
       this.status = 'lost';
     }
     this.sendHeartbeat();
+    this.ping();
     this.maybeRequestHome();
     this.opts.onChange?.();
+  }
+
+  /**
+   * How far behind the vehicle we are. Radios queue what they cannot send yet, so this grows when
+   * we send more than the link carries. A request that is still out counts with its age: with a
+   * growing queue the last answer is too good.
+   */
+  delayMs(): number | undefined {
+    if (this.roundTrip === undefined) return undefined;
+    return Math.max(this.roundTrip, this.pings.length ? Date.now() - this.pings[0] : 0);
+  }
+
+  private ping(): void {
+    if (this.status !== 'connected') {
+      this.pings = [];
+      this.roundTrip = undefined;
+      return;
+    }
+    const now = Date.now();
+    this.pings = [...this.pings.filter((t) => now - t < 10_000), now];
+    this.send('TIMESYNC', { tc1: 0n, ts1: BigInt(now) * 1_000_000n });
   }
 
   /**

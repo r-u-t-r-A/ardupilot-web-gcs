@@ -198,15 +198,18 @@ const SETTLE_MS = 200;
 const holdMs = (a: JoystickAction) => (a.do.type === 'arm' ? ARM_HOLD_MS : a.when.type === 'switch' && a.when.pos > 0 ? 0 : SETTLE_MS);
 
 export interface JoystickIssue {
-  id: 'gcsId' | 'ignored' | 'clearedByRc' | 'timeoutZero' | 'timeoutNever' | 'failsafeOff' | 'enableSwitch';
+  id: 'gcsId' | 'ignored' | 'clearedByRc' | 'timeoutZero' | 'timeoutNever' | 'failsafeOff' | 'gcsFailsafeOff' | 'enableSwitch';
   /** error: overrides will not work, or not end */
   level: 'error' | 'warn' | 'info';
   param: string;
   value: number;
 }
 
-/** Vehicle settings that stop joystick control from working or from failing safely. */
-export function joystickIssues(param: ParamLookup, gcsId = 255): JoystickIssue[] {
+/**
+ * Vehicle settings that stop joystick control from working or from failing safely.
+ * @param only there is no RC transmitter: nobody can take over when the joystick is lost
+ */
+export function joystickIssues(param: ParamLookup, gcsId = 255, only = false): JoystickIssue[] {
   const out: JoystickIssue[] = [];
   const add = (id: JoystickIssue['id'], level: JoystickIssue['level'], name: string) => out.push({ id, level, param: name, value: param(name)! });
   const idName = param('MAV_GCS_SYSID') !== undefined ? 'MAV_GCS_SYSID' : 'SYSID_MYGCS'; // 4.7+, older
@@ -221,6 +224,7 @@ export function joystickIssues(param: ParamLookup, gcsId = 255): JoystickIssue[]
   if (param('FS_THR_ENABLE') === 0) add('failsafeOff', 'warn', 'FS_THR_ENABLE');
   const thr = param('THR_FAILSAFE'); // plane; 2 = detected, but no action
   if (thr === 0 || thr === 2) add('failsafeOff', 'warn', 'THR_FAILSAFE');
+  if (only) for (const n of ['FS_GCS_ENABLE', 'FS_GCS_ENABL']) if (param(n) === 0) add('gcsFailsafeOff', 'warn', n); // copter, plane
   for (let n = 1; n <= JOY_CHANNELS; n++) if (param(`RC${n}_OPTION`) === 46) add('enableSwitch', 'info', `RC${n}_OPTION`);
   return out;
 }
@@ -247,9 +251,12 @@ const modePos = (us: number) => [1230, 1360, 1490, 1620, 1749].filter((x) => us 
 const THROTTLE_GAP = 100;
 
 export interface TakeoverRisk {
-  /** arm: may arm, disarm or stop the motors; switch: triggers a function or flight mode; sticks: see below. */
-  kind: 'throttle' | 'switch' | 'arm' | 'sticks';
-  /** 1-based; 0 for `sticks` */
+  /**
+   * arm: may arm, disarm or stop the motors; switch: triggers a function or flight mode; sticks: see below.
+   * foreign: RC comes from elsewhere, though there should be no transmitter (added by the page).
+   */
+  kind: 'throttle' | 'switch' | 'arm' | 'sticks' | 'foreign';
+  /** 1-based; 0 for `sticks` and `foreign` */
   channel: number;
   /** Must be resolved first; the others need the user's consent. */
   block: boolean;
@@ -296,6 +303,8 @@ export function overrideFields(us: number[], release: ReadonlySet<number> = new 
 
 /** No stick data from the page for this long: it is frozen or gone. */
 const DEAD_MAN_MS = 500;
+/** Round trip above which the radio is taken to be queueing: half, then a quarter of the rate. */
+export const SLOW_MS = [500, 1000] as const;
 const RELEASE_REPEATS = 5;
 const RELEASE_GAP_MS = 100;
 
@@ -391,7 +400,9 @@ export class JoystickSender {
   private tick(): void {
     if (this.expired()) return this.lose();
     // A radio whose buffer fills up would deliver the sticks later and later: send less instead
-    const every = Math.min(this.maxSkip, this.txbuf < 20 ? 4 : this.txbuf < 50 ? 2 : 1);
+    // Not every radio reports its buffer: a growing delay shows the same
+    const delay = this.link.delayMs() ?? 0;
+    const every = Math.min(this.maxSkip, this.txbuf < 20 || delay > SLOW_MS[1] ? 4 : this.txbuf < 50 || delay > SLOW_MS[0] ? 2 : 1);
     if (this.ticks++ % every) return;
     this.link.send('RC_CHANNELS_OVERRIDE', { ...this.link.target(), ...overrideFields(this.us, this.used) }, { droppable: true });
   }

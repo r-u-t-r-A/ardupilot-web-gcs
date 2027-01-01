@@ -121,6 +121,12 @@ it('finds vehicle settings that prevent joystick control or a safe failure', () 
   expect(ids({ RC_OVERRIDE_TIME: -1, THR_FAILSAFE: 2, RC7_OPTION: 46 })).toEqual(['timeoutNever:error', 'failsafeOff:warn', 'enableSwitch:info']);
 });
 
+it('as the only controller, the GCS failsafe matters too', () => {
+  const p = (n: string) => ({ FS_GCS_ENABLE: 0, FS_THR_ENABLE: 1 })[n];
+  expect(joystickIssues(p)).toEqual([]);
+  expect(joystickIssues(p, 255, true).map((i) => [i.id, i.level])).toEqual([['gcsFailsafeOff', 'warn']]);
+});
+
 it('warns about what taking control would change on the vehicle', () => {
   const P: Record<string, number> = { FLTMODE_CH: 5, RC7_OPTION: 153, RC8_OPTION: 9, RC10_OPTION: 153, RC10_REVERSED: 1 };
   const all = [1500, 1500, 1000, 1500];
@@ -254,6 +260,36 @@ describe('sender, against the mock vehicle', () => {
     const busy = await run();
     expect(busy).toBeGreaterThan(0);
     expect(busy).toBeLessThan(normal / 2);
+  });
+
+  it('measures the delay, and sends less when it shows that the radio queues', async () => {
+    const wire = { ms: 0 };
+    let sim!: SimVehicle;
+    const link = new GcsLink({ send: (b) => void setTimeout(() => sim.receive(b), wire.ms), autoLoadParams: false });
+    sim = new SimVehicle({ send: (b) => queueMicrotask(() => link.receive(b)) });
+    const joy = new JoystickSender(link, () => undefined);
+    cleanup.push(() => joy.stop(), () => link.stop(), () => sim.stop());
+    link.start();
+    sim.start();
+    const count = async () => {
+      const n = sim.received.filter((x) => x === 'RC_CHANNELS_OVERRIDE').length;
+      for (let i = 0; i < 6; i++) {
+        joy.update(us({ 1: 1500 }));
+        await sleep(100);
+      }
+      return sim.received.filter((x) => x === 'RC_CHANNELS_OVERRIDE').length - n;
+    };
+    await sleep(1200);
+    expect(link.snapshot().delayMs).toBeLessThan(100);
+    joy.start(us({ 1: 1500 }), 50);
+    const normal = await count();
+    wire.ms = 60_000; // nothing arrives any more: the age of the request counts
+    joy.release();
+    await sleep(2300);
+    expect(link.snapshot().delayMs).toBeGreaterThan(1000);
+    wire.ms = 0;
+    joy.start(us({ 1: 1500 }), 50);
+    expect(await count()).toBeLessThan(normal / 2);
   });
 
   it('the vehicle ignores another GCS id, and drops overrides by itself after RC_OVERRIDE_TIME', async () => {
