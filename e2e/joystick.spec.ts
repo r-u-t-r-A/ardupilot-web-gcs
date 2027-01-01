@@ -109,6 +109,34 @@ test('unplugging or hiding the page releases control, and it does not come back 
   expect(await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken)).toContain('Joystick control lost');
 });
 
+test('calibration: an off-centre stick rests in the middle, and stays so after a reload', async ({ page }, info) => {
+  await prepare(page);
+  await page.goto('/');
+  await go(page, 'Joystick');
+  await pad(page, { axes: [0.09, -0.16, 0, 0, 0, 0] });
+  const panel = page.getByRole('group', { name: 'Calibration' });
+  await panel.getByRole('button', { name: 'Calibrate' }).click();
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await expect(panel.getByText('to all its ends')).toBeVisible();
+  await pad(page, { axes: [-0.9, -0.9, -0.9, -0.9, 0, 0] });
+  await page.waitForTimeout(150);
+  await pad(page, { axes: [0.9, 0.9, 0.9, 0.9, 0, 0] });
+  await expect(panel.getByText('moved', { exact: true })).toHaveCount(4);
+  await page.screenshot({ path: `e2e/screenshots/joystick-calibration-${info.project.name}.png` });
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await pad(page, { axes: [0.08, -0.15, 0, 0, 0, 0] });
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await expect(panel.getByText('Calibration saved.')).toBeVisible();
+  await expect(panel.getByText('left as before: axes 5, 6')).toBeVisible();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  const second = page.locator('.live .mark').nth(1);
+  await expect(second).toHaveAttribute('style', /left: 50%/);
+  await page.reload();
+  await pad(page, { axes: [0.09, -0.16, 0, 0, 0, 0] });
+  await expect(page.getByText('This device is calibrated.')).toBeVisible();
+  await expect(second).toHaveAttribute('style', /left: 50%/);
+});
+
 test.describe('vehicle settings', () => {
   test.afterEach(() => otherGcsSetsParams({ RC_OPTIONS: 32, FS_THR_ENABLE: 1 }));
 

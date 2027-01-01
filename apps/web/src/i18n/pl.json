@@ -971,7 +971,8 @@
       "timeoutNever": "{param} ma wartość {value}: po zerwaniu łącza pojazd bez końca utrzymywałby ostatnie położenia drążków. Ustaw 3 sekundy.",
       "failsafeOff": "{param} ma wartość {value}: bez odbiornika RC nic się nie stanie, gdy sterowanie joystickiem ustanie. Włącz failsafe RC.",
       "enableSwitch": "{param} ma wartość 46: sterowanie joystickiem działa tylko wtedy, gdy pozwala na to ten przełącznik w aparaturze RC.",
-      "clearedByRc": "{param} ma wartość {value}: opcja „Clear MAVLink overrides on any stick input” jest włączona. Poruszenie drążkiem aparatury RC kończy sterowanie joystickiem, a bez odbiornika RC może ono w ogóle nie działać."
+      "clearedByRc": "{param} ma wartość {value}: opcja „Clear MAVLink overrides on any stick input” jest włączona. Poruszenie drążkiem aparatury RC kończy sterowanie joystickiem, a bez odbiornika RC może ono w ogóle nie działać.",
+      "gcsFailsafeOff": "{param} ma wartość {value}: po utracie tej stacji naziemnej pojazd nic nie zrobi. Włącz failsafe GCS."
     },
     "lost": {
       "unplugged": "Utracono sterowanie joystickiem: urządzenie zostało odłączone.",
@@ -1056,9 +1057,38 @@
       "throttle": "Kanał {n}: przepustnica zmieniłaby się skokowo albo jej wartość w pojeździe jest nieznana.",
       "switch": "Kanał {n}: przełącznik jest w innej pozycji niż w pojeździe albo pozycja w pojeździe jest nieznana. Przejęcie sterowania zmieniłoby stan jego funkcji lub tryb lotu.",
       "arm": "Kanał {n} służy w tym pojeździe do uzbrajania, rozbrajania lub zatrzymywania silników. Najpierw ustaw przełącznik w takiej pozycji, jaka jest w pojeździe.",
-      "sticks": "Nie wszystkie z kanałów roll, pitch, przepustnicy i yaw są przypisane. Gdy joystick jest aktywny, pojazd nie zauważy utraty sygnału przez odbiornik RC: pozostałe kanały zamarłyby na ostatnich wartościach, a failsafe by nie zadziałał."
+      "sticks": "Nie wszystkie z kanałów roll, pitch, przepustnicy i yaw są przypisane. Gdy joystick jest aktywny, pojazd nie zauważy utraty sygnału przez odbiornik RC: pozostałe kanały zamarłyby na ostatnich wartościach, a failsafe by nie zadziałał.",
+      "foreign": "Pojazd już zgłasza kanały RC, chociaż ten joystick jest jedynym kontrolerem. Jeśli nie pozostały po wcześniejszym sterowaniu, kanały RC wysyła coś innego, być może samo radio telemetryczne. Przy zdjętych śmigłach sprawdź, czy pojazd reaguje tylko na ten joystick."
     },
-    "consent": "Sprawdzono powyższe wartości i ostrzeżenia"
+    "consent": "Sprawdzono powyższe wartości i ostrzeżenia",
+    "only": "Ten joystick jest jedynym kontrolerem: nie ma aparatury RC",
+    "slow": "Łącze telemetryczne jest wolne: {ms} ms do pojazdu i z powrotem. Pojazd reaguje na drążki z opóźnieniem.",
+    "grounded": {
+      "failsafe": "Najpierw włącz failsafe RC: bez aparatury tylko on zadziała po utracie joysticka.",
+      "delay": "Łącze telemetryczne jest zbyt wolne, aby rozpocząć lot z joystickiem."
+    },
+    "cal": {
+      "title": "Kalibracja",
+      "start": "Kalibruj…",
+      "centre": "Ustaw środek",
+      "reset": "Usuń kalibrację",
+      "on": "To urządzenie jest skalibrowane.",
+      "off": "Brak kalibracji: położenia drążków są używane tak, jak zgłasza je urządzenie. Skalibruj, jeśli drążek nie spoczywa na środku lub nie osiąga skrajnych położeń.",
+      "rest": "Puść wszystkie drążki. Przepustnicę bez sprężyny zostaw tam, gdzie jest. Następnie naciśnij Dalej i przez sekundę nie dotykaj urządzenia.",
+      "range": "Przesuń każdy drążek i suwak do wszystkich skrajnych położeń, powoli i kilka razy: zatocz każdym drążkiem koło wzdłuż krawędzi. Następnie naciśnij Dalej.",
+      "again": "Ponownie puść wszystkie drążki i naciśnij Dalej. To sprawdza, jak dokładnie wracają.",
+      "measuring": "Pomiar, nie dotykaj urządzenia…",
+      "disturbed": "Drążek się porusza. Czekam, aż wszystkie znieruchomieją…",
+      "next": "Dalej",
+      "cancel": "Anuluj",
+      "close": "Zamknij",
+      "done": "Kalibracja zapisana.",
+      "unmoved": "Nie poruszono, pozostawiono bez zmian: osie {n}.",
+      "free": "Bez sprężyny: środkiem jest połowa zakresu na osiach {n}.",
+      "notCentred": "Zbyt daleko od środka jak na puszczony drążek, pozostawiono bez zmian: osie {n}.",
+      "moved": "poruszono",
+      "notMoved": "jeszcze nie poruszono"
+    }
   },
   "plan": {
     "read": "Odczytaj z pojazdu",

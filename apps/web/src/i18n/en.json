@@ -971,7 +971,8 @@
       "timeoutNever": "{param} is {value}: the vehicle would keep the last stick positions forever if the link drops. Set it to 3 seconds.",
       "failsafeOff": "{param} is {value}: without an RC receiver, nothing happens when joystick control stops. Enable the RC failsafe.",
       "enableSwitch": "{param} is 46: joystick control only works while that switch on the RC transmitter allows it.",
-      "clearedByRc": "{param} is {value}: “Clear MAVLink overrides on any stick input” is on. Moving a stick on the RC transmitter ends joystick control, and it may not work without an RC receiver."
+      "clearedByRc": "{param} is {value}: “Clear MAVLink overrides on any stick input” is on. Moving a stick on the RC transmitter ends joystick control, and it may not work without an RC receiver.",
+      "gcsFailsafeOff": "{param} is {value}: the vehicle does nothing when it loses this ground station. Enable the GCS failsafe."
     },
     "lost": {
       "unplugged": "Joystick control lost: the device was disconnected.",
@@ -1056,9 +1057,38 @@
       "throttle": "Channel {n}: the throttle would jump, or the vehicle's throttle is unknown.",
       "switch": "Channel {n}: the switch is in another position than on the vehicle, or the vehicle's is unknown. Its function or flight mode would change.",
       "arm": "Channel {n} arms, disarms or stops the motors on this vehicle. Set the switch to the vehicle's position first.",
-      "sticks": "Roll, pitch, throttle and yaw are not all mapped. While the joystick is active, the vehicle does not notice if its RC receiver loses signal: the other channels would freeze, with no failsafe."
+      "sticks": "Roll, pitch, throttle and yaw are not all mapped. While the joystick is active, the vehicle does not notice if its RC receiver loses signal: the other channels would freeze, with no failsafe.",
+      "foreign": "The vehicle already reports RC channels, although this joystick is the only controller. If they are not left over from controlling it before, something else is sending RC, perhaps the telemetry radio itself. Check with propellers off that the vehicle follows only this joystick."
     },
-    "consent": "I have checked the values and warnings above"
+    "consent": "I have checked the values and warnings above",
+    "only": "This joystick is the only controller: there is no RC transmitter",
+    "slow": "The telemetry link is slow: {ms} ms to the vehicle and back. The vehicle follows the sticks late.",
+    "grounded": {
+      "failsafe": "Enable the RC failsafe first: without a transmitter, it is all that acts when the joystick is lost.",
+      "delay": "The telemetry link is too slow to start a flight with the joystick."
+    },
+    "cal": {
+      "title": "Calibration",
+      "start": "Calibrate…",
+      "centre": "Set centre",
+      "reset": "Remove calibration",
+      "on": "This device is calibrated.",
+      "off": "Not calibrated: the sticks are used as the device reports them. Calibrate if a stick does not rest in the middle or does not reach its ends.",
+      "rest": "Let go of all sticks. Leave a throttle without a spring where it is. Then press Next and don't touch the device for a second.",
+      "range": "Move every stick and slider to all its ends, slowly and a few times: circle each stick along its edge. Then press Next.",
+      "again": "Let go of all sticks again, then press Next. This measures how exactly they come back.",
+      "measuring": "Measuring, don't touch the device…",
+      "disturbed": "A stick is moving. Waiting until all lie still…",
+      "next": "Next",
+      "cancel": "Cancel",
+      "close": "Close",
+      "done": "Calibration saved.",
+      "unmoved": "Not moved and left as before: axes {n}.",
+      "free": "No spring: the middle of the travel is the centre on axes {n}.",
+      "notCentred": "Too far off to be a stick at rest, and left as before: axes {n}.",
+      "moved": "moved",
+      "notMoved": "not moved yet"
+    }
   },
   "plan": {
     "read": "Read from vehicle",

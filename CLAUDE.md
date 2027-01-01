@@ -214,6 +214,12 @@ Key design rules. Most were learned from bugs; keep them:
     the dead-man check can't notice. It never restarts by itself; the user takes control again.
   - Stick frames are `droppable`: skipped while earlier writes are pending, and sent less often when
     `RADIO_STATUS.txbuf` is low. Late stick positions are worse than none. Release frames are never dropped.
+  - `GcsLink` sends `TIMESYNC` every second; `delayMs` is the round trip, or the age of an unanswered request.
+    Above `SLOW_MS` the sender slows down, as not every radio reports `txbuf`.
+  - "Only controller" (there is no RC transmitter) makes a missing RC failsafe block take-over and checks the GCS
+    failsafe. `grounded` holds such reasons and never applies to an armed vehicle.
+  - Calibration (`joystick-cal.ts`) is part of a device's stored mapping and applied in the store's `read()`, before
+    everything else. The resting place is measured twice: the difference becomes the zone that counts as centred.
   - "Ignore" is 65535 on channels 1-8 and 0 on 9-16; "release" is 0 on 1-8 and 65534 on 9-16.
   - Actions (mode, arm, disarm) fire on a change only, never on the positions at take-over. Arming needs
     a 1 s hold and is never forced. Mode actions store their firmware, as mode numbers differ.

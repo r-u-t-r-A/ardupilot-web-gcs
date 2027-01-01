@@ -126,3 +126,93 @@ it('never uses another device, or one that lacks a mapped input', async () => {
   await run(100);
   expect([joy.active, joy.lost]).toEqual([false, 'inputs']);
 });
+
+/** The only controller: strict before the flight, never in the way during it. */
+it('only controller: no start without a failsafe or over a slow link, but control can be taken again in the air', async () => {
+  const joy = await open();
+  const ps = h.params as { params: Map<string, { value: number }> };
+  joy.only = true;
+  ps.params = new Map([['FS_THR_ENABLE', { value: 0 }]]);
+  expect([joy.grounded, joy.canTake]).toEqual(['failsafe', false]);
+  ps.params = new Map([['FS_THR_ENABLE', { value: 1 }]]);
+  expect([joy.grounded, joy.canTake]).toEqual([undefined, true]);
+  h.link.snapshot = { status: 'connected', delayMs: 2000 };
+  expect([joy.grounded, joy.slow, joy.canTake]).toEqual(['delay', true, false]);
+  h.link.vehicle = { firmware: 'copter', armed: true, rc: { channels: [] } };
+  expect([joy.grounded, joy.canTake]).toEqual([undefined, true]);
+});
+
+it('only controller: RC from elsewhere is pointed out on the ground, and needs consent', async () => {
+  const joy = await open();
+  await run(100);
+  const rc = { channels: Array(16).fill(1500) };
+  h.link.vehicle = { firmware: 'copter', armed: false, rc };
+  expect(joy.risks.some((r) => r.kind === 'foreign')).toBe(false); // there may be a transmitter
+  joy.only = true;
+  expect(joy.risks.filter((r) => r.kind === 'foreign')).toEqual([{ kind: 'foreign', channel: 0, block: false }]);
+  await joy.take(false);
+  expect(joy.active).toBe(false);
+  h.link.vehicle = { firmware: 'copter', armed: true, rc };
+  expect(joy.risks.some((r) => r.kind === 'foreign')).toBe(false);
+});
+
+it('notices two sources taking turns on a channel', async () => {
+  const joy = await open();
+  const report = (roll: number) => (h.link.vehicle = { firmware: 'copter', armed: false, rc: { channels: [roll, 1500, 1000, 1500, 0, 0, 0, 0, 1000] } });
+  report(1500);
+  await joy.take(true);
+  await run(1600);
+  for (let i = 0; i < 12; i++) {
+    report(1500);
+    await run(250);
+  }
+  expect(joy.notFollowed).not.toContain(1);
+  for (let i = 0; i < 12; i++) {
+    report(i % 2 ? 1500 : 988);
+    await run(250);
+  }
+  expect(joy.notFollowed).toContain(1);
+});
+
+it('calibration: measures the device, is saved with it, and blocks taking control meanwhile', async () => {
+  const joy = await open();
+  joy.cancelPrepare();
+  const at = (...a: number[]) => (pads[0].axes = a);
+  at(0.09, -0.16, 0, 0);
+  await run(100);
+  expect(joy.input.axes[1]).toBe(-0.16);
+  joy.calibrate();
+  expect([joy.calibrating, joy.canTake]).toEqual([true, false]);
+  joy.calibrateNext();
+  await run(1200);
+  for (const v of [-1, 1]) {
+    at(v, v, v, v);
+    await run(100);
+  }
+  joy.calibrateNext();
+  at(0.07, -0.14, 0, 0);
+  await run(100);
+  joy.calibrateNext();
+  await run(1200);
+  expect(joy.calibration!.result).toBeTruthy();
+  expect([joy.calibrating, joy.canTake]).toEqual([false, true]);
+  await run(100);
+  expect(joy.input.axes).toEqual([0, 0, 0, 0]);
+  expect(joy.output.slice(0, 4)).toEqual([1500, 1500, 1500, 1500]);
+  joy.prepare();
+  joy.calibrate(); // the take-over dialog is open
+  expect(joy.calibrating).toBe(false);
+  await joy.take(true);
+  joy.calibrate();
+  expect([joy.active, joy.calibrating]).toEqual([true, false]);
+});
+
+it('a device that is unplugged ends its calibration', async () => {
+  const joy = await open();
+  joy.cancelPrepare();
+  joy.calibrate();
+  joy.calibrateNext();
+  pads = [];
+  await run(1500);
+  expect(joy.calibration).toBeUndefined();
+});
