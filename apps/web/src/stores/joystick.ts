@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { MAV_RESULT } from '@gcs/mavlink';
 import {
-  detectInput, JOY_LIMITS, joystickIssues, JoystickMapper, missingInputs, modeName, sanitizeJoystickMapping, takeoverRisks,
-  type JoystickCommand, type JoystickInput, type JoystickMapping, type TakeoverRisk,
+  calibratedAxis, detectInput, JOY_LIMITS, JoystickCalibrator, joystickIssues, JoystickMapper, missingInputs, modeName, sanitizeJoystickMapping, takeoverRisks,
+  type AxisProgress, type CalibrationResult, type CalibrationStep, type JoystickCommand, type JoystickInput, type JoystickMapping, type TakeoverRisk,
 } from '@gcs/vehicle';
 import { i18n } from '../i18n/index.ts';
 import { speak, spoken } from '../speech.ts';
@@ -27,6 +27,14 @@ const DELAY_WARN_MS = 300;
 const DELAY_MAX_MS = 1000;
 
 export type LostReason = 'unplugged' | 'hidden' | 'stale' | 'disconnected' | 'inputs';
+export interface CalibrationView {
+  step: CalibrationStep;
+  centreOnly: boolean;
+  measuring: boolean;
+  disturbed: boolean;
+  axes: AxisProgress[];
+  result?: CalibrationResult;
+}
 export interface JoystickDevice {
   index: number;
   id: string;
@@ -98,6 +106,9 @@ export const useJoystickStore = defineStore('joystick', () => {
   let polls = 0;
   let lastPoll = 0;
 
+  /** As the device reports them, before calibration. */
+  let raw: number[] = [];
+
   function read(): JoystickInput | undefined {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
     if (pads.length !== devices.value.length || pads.some((p, i) => p.index !== devices.value[i].index || p.id !== devices.value[i].id)) {
@@ -105,7 +116,10 @@ export const useJoystickStore = defineStore('joystick', () => {
     }
     if (!held && !device.value) selected.value = devices.value[0]?.index;
     const pad = pads.find((p) => (held ? p.index === held.index && p.id === held.id : p.index === selected.value));
-    return pad && { axes: [...pad.axes], buttons: pad.buttons.map((b) => b.pressed || b.value > 0.5) };
+    if (!pad) return undefined;
+    raw = [...pad.axes];
+    const cal = mapping.value.calibration;
+    return { axes: raw.map((v, i) => calibratedAxis(v, cal[i])), buttons: pad.buttons.map((b) => b.pressed || b.value > 0.5) };
   }
 
   function poll() {
@@ -120,6 +134,7 @@ export const useJoystickStore = defineStore('joystick', () => {
         input.value = { axes: [], buttons: [] };
         output.value = [];
       }
+      cancelCalibration();
       return lose('unplugged');
     }
     if (active.value && missingInputs(mapping.value, now).length) return lose('inputs');
@@ -138,6 +153,12 @@ export const useJoystickStore = defineStore('joystick', () => {
         detecting = undefined;
         done(d);
       }
+    }
+    if (calibrator) {
+      calibrator.add(performance.now(), raw);
+      if (calibrator.result) setMapping({ ...mapping.value, calibration: calibrator.result.axes });
+      if (calibrator.result || polls % SHOW_EVERY === 0) showCalibration();
+      if (calibrator.result) calibrator = undefined;
     }
     if (viewers && polls++ % SHOW_EVERY === 0) {
       input.value = now;
@@ -159,9 +180,39 @@ export const useJoystickStore = defineStore('joystick', () => {
     return () => {
       viewers--;
       detecting = undefined;
+      if (!viewers) cancelCalibration();
       updateTimer();
     };
   }
+
+  // ---- calibrating the device -----------------------------------------------------
+
+  let calibrator: JoystickCalibrator | undefined;
+  /** Shown until the user closes it; `result` is set when it is done and saved. */
+  const calibration = shallowRef<CalibrationView>();
+  function showCalibration() {
+    const c = calibrator!;
+    calibration.value = { step: c.step, centreOnly: c.centreOnly, measuring: c.measuring, disturbed: c.disturbed, axes: c.axes, result: c.result };
+  }
+  /** Never while in control: the sticks would change their meaning. */
+  function calibrate(centreOnly = false) {
+    if (locked() || held || !device.value) return;
+    detecting = undefined;
+    calibrator = new JoystickCalibrator(mapping.value.calibration, centreOnly);
+    showCalibration();
+  }
+  function calibrateNext() {
+    calibrator?.next();
+    if (calibrator) showCalibration();
+  }
+  function cancelCalibration() {
+    calibrator = undefined;
+    calibration.value = undefined;
+  }
+  const resetCalibration = () => setMapping({ ...mapping.value, calibration: [] });
+  watch(selected, cancelCalibration);
+  const calibrating = computed(() => !!calibration.value && !calibration.value.result);
+
   function detect(done: (r: { type: 'axis' | 'button'; index: number }) => void): () => void {
     detecting = { from: read() ?? input.value, done };
     return () => (detecting = undefined);
@@ -190,7 +241,7 @@ export const useJoystickStore = defineStore('joystick', () => {
   /** What would change on the vehicle if control were taken now. */
   const risks = computed(() => risksOf(output.value));
   const missing = computed(() => (device.value ? missingInputs(mapping.value, input.value) : []));
-  const canTake = computed(() => !active.value && link.connection === 'connected' && link.snapshot?.status === 'connected' && ps.state === 'ready' && !!device.value && mapped.value && !missing.value.length && !issues.value.some((i) => i.level === 'error') && !grounded.value);
+  const canTake = computed(() => !active.value && link.connection === 'connected' && link.snapshot?.status === 'connected' && ps.state === 'ready' && !!device.value && mapped.value && !missing.value.length && !issues.value.some((i) => i.level === 'error') && !grounded.value && !calibrating.value);
 
   /** The take-over dialog opens: what it shows is for this device only. */
   function prepare() {
@@ -288,5 +339,6 @@ export const useJoystickStore = defineStore('joystick', () => {
   return {
     rate, only, delay, slow, grounded, devices, selected, device, mapping, setMapping, input, output, active, lost, lastCommand, notFollowed, issues, mapped,
     throttleChannel, risks, missing, canTake, prepare, cancelPrepare, take, release, onStale: () => lose('stale'), view, detect,
+    calibration, calibrating, calibrate, calibrateNext, cancelCalibration, resetCalibration,
   };
 });

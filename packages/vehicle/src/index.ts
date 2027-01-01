@@ -17,3 +17,4 @@ export * from './actions.ts';
 export * from './alerts/index.ts';
 export * from './callouts.ts';
 export * from './joystick.ts';
+export * from './joystick-cal.ts';

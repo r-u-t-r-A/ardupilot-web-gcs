@@ -1066,6 +1066,28 @@
     "grounded": {
       "failsafe": "Enable the RC failsafe first: without a transmitter, it is all that acts when the joystick is lost.",
       "delay": "The telemetry link is too slow to start a flight with the joystick."
+    },
+    "cal": {
+      "title": "Calibration",
+      "start": "Calibrate…",
+      "centre": "Set centre",
+      "reset": "Remove calibration",
+      "on": "This device is calibrated.",
+      "off": "Not calibrated: the sticks are used as the device reports them. Calibrate if a stick does not rest in the middle or does not reach its ends.",
+      "rest": "Let go of all sticks. Leave a throttle without a spring where it is. Then press Next and don't touch the device for a second.",
+      "range": "Move every stick and slider to all its ends, slowly and a few times: circle each stick along its edge. Then press Next.",
+      "again": "Let go of all sticks again, then press Next. This measures how exactly they come back.",
+      "measuring": "Measuring, don't touch the device…",
+      "disturbed": "A stick is moving. Waiting until all lie still…",
+      "next": "Next",
+      "cancel": "Cancel",
+      "close": "Close",
+      "done": "Calibration saved.",
+      "unmoved": "Not moved and left as before: axes {n}.",
+      "free": "No spring: the middle of the travel is the centre on axes {n}.",
+      "notCentred": "Too far off to be a stick at rest, and left as before: axes {n}.",
+      "moved": "moved",
+      "notMoved": "not moved yet"
     }
   },
   "plan": {

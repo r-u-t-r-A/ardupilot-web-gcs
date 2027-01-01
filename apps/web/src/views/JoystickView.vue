@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { gamepadPreset, JOY_LIMITS as L, newAxis, newSwitch, sanitizeJoystickMapping, transmitterPreset, type ChannelSource, type JoystickAction, type JoystickMapping } from '@gcs/vehicle';
 import ActionRow from '../components/joystick/ActionRow.vue';
+import CalibrationPanel from '../components/joystick/CalibrationPanel.vue';
 import ChannelRow from '../components/joystick/ChannelRow.vue';
 import EditInput from '../components/EditInput.vue';
 import { rcRoles } from '../composables/rcRoles.ts';
@@ -31,7 +32,7 @@ function preset(ev: Event) {
   const { axes, buttons } = joy.input;
   if (el.value === 'transmitter') edit({ channels: transmitterPreset(axes.length, buttons.length).channels });
   else if (el.value === 'gamepad') edit({ channels: gamepadPreset((n) => ps.params.get(n)?.value).channels });
-  else if (el.value === 'clear') joy.setMapping(sanitizeJoystickMapping());
+  else if (el.value === 'clear') edit({ ...sanitizeJoystickMapping(), calibration: joy.mapping.calibration });
   el.value = '';
 }
 
@@ -107,6 +108,7 @@ const setRate = (ev: Event) => {
         <div class="buttons" :aria-label="$t('joystick.buttons')">
           <span v-for="(b, i) in joy.input.buttons" :key="i" :class="{ on: b }">{{ i + 1 }}</span>
         </div>
+        <CalibrationPanel />
       </template>
     </section>
 

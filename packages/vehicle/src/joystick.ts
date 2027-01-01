@@ -1,5 +1,6 @@
 import type { MessageMap } from '@gcs/mavlink';
 import type { GcsLink } from './link.ts';
+import { sanitizeAxisCalibration, type AxisCalibration } from './joystick-cal.ts';
 import type { Firmware } from './modes.ts';
 
 /**
@@ -37,6 +38,8 @@ export interface JoystickMapping {
   /** Index 0 = channel 1; null = not used, the channel stays with the RC receiver. */
   channels: (ChannelSource | null)[];
   actions: JoystickAction[];
+  /** By axis of the device; null or missing = used as reported. Belongs to the device, not to the mapping: presets keep it. */
+  calibration: (AxisCalibration | null)[];
 }
 
 export const JOY_LIMITS = {
@@ -92,6 +95,7 @@ export function sanitizeJoystickMapping(raw?: unknown): JoystickMapping {
   return {
     channels: Array.from({ length: JOY_CHANNELS }, (_, i) => sanitizeSource(ch[i])),
     actions: Array.isArray(s.actions) ? s.actions.flatMap(sanitizeAction) : [],
+    calibration: Array.isArray(s.calibration) ? s.calibration.slice(0, 128).map(sanitizeAxisCalibration) : [],
   };
 }
 

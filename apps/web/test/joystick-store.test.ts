@@ -173,3 +173,46 @@ it('notices two sources taking turns on a channel', async () => {
   }
   expect(joy.notFollowed).toContain(1);
 });
+
+it('calibration: measures the device, is saved with it, and blocks taking control meanwhile', async () => {
+  const joy = await open();
+  joy.cancelPrepare();
+  const at = (...a: number[]) => (pads[0].axes = a);
+  at(0.09, -0.16, 0, 0);
+  await run(100);
+  expect(joy.input.axes[1]).toBe(-0.16);
+  joy.calibrate();
+  expect([joy.calibrating, joy.canTake]).toEqual([true, false]);
+  joy.calibrateNext();
+  await run(1200);
+  for (const v of [-1, 1]) {
+    at(v, v, v, v);
+    await run(100);
+  }
+  joy.calibrateNext();
+  at(0.07, -0.14, 0, 0);
+  await run(100);
+  joy.calibrateNext();
+  await run(1200);
+  expect(joy.calibration!.result).toBeTruthy();
+  expect([joy.calibrating, joy.canTake]).toEqual([false, true]);
+  await run(100);
+  expect(joy.input.axes).toEqual([0, 0, 0, 0]);
+  expect(joy.output.slice(0, 4)).toEqual([1500, 1500, 1500, 1500]);
+  joy.prepare();
+  joy.calibrate(); // the take-over dialog is open
+  expect(joy.calibrating).toBe(false);
+  await joy.take(true);
+  joy.calibrate();
+  expect([joy.active, joy.calibrating]).toEqual([true, false]);
+});
+
+it('a device that is unplugged ends its calibration', async () => {
+  const joy = await open();
+  joy.cancelPrepare();
+  joy.calibrate();
+  joy.calibrateNext();
+  pads = [];
+  await run(1500);
+  expect(joy.calibration).toBeUndefined();
+});

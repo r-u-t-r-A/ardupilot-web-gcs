@@ -1066,6 +1066,28 @@
     "grounded": {
       "failsafe": "Najpierw włącz failsafe RC: bez aparatury tylko on zadziała po utracie joysticka.",
       "delay": "Łącze telemetryczne jest zbyt wolne, aby rozpocząć lot z joystickiem."
+    },
+    "cal": {
+      "title": "Kalibracja",
+      "start": "Kalibruj…",
+      "centre": "Ustaw środek",
+      "reset": "Usuń kalibrację",
+      "on": "To urządzenie jest skalibrowane.",
+      "off": "Brak kalibracji: położenia drążków są używane tak, jak zgłasza je urządzenie. Skalibruj, jeśli drążek nie spoczywa na środku lub nie osiąga skrajnych położeń.",
+      "rest": "Puść wszystkie drążki. Przepustnicę bez sprężyny zostaw tam, gdzie jest. Następnie naciśnij Dalej i przez sekundę nie dotykaj urządzenia.",
+      "range": "Przesuń każdy drążek i suwak do wszystkich skrajnych położeń, powoli i kilka razy: zatocz każdym drążkiem koło wzdłuż krawędzi. Następnie naciśnij Dalej.",
+      "again": "Ponownie puść wszystkie drążki i naciśnij Dalej. To sprawdza, jak dokładnie wracają.",
+      "measuring": "Pomiar, nie dotykaj urządzenia…",
+      "disturbed": "Drążek się porusza. Czekam, aż wszystkie znieruchomieją…",
+      "next": "Dalej",
+      "cancel": "Anuluj",
+      "close": "Zamknij",
+      "done": "Kalibracja zapisana.",
+      "unmoved": "Nie poruszono, pozostawiono bez zmian: osie {n}.",
+      "free": "Bez sprężyny: środkiem jest połowa zakresu na osiach {n}.",
+      "notCentred": "Zbyt daleko od środka jak na puszczony drążek, pozostawiono bez zmian: osie {n}.",
+      "moved": "poruszono",
+      "notMoved": "jeszcze nie poruszono"
     }
   },
   "plan": {
